@@ -17,9 +17,10 @@ import (
 func TestRingReaderEncodeURLRoundTrip(t *testing.T) {
 	at := time.Date(2026, 8, 6, 18, 15, 0, 0, time.FixedZone("CEST", 2*3600))
 	snap := state.RangeSnapshot{
-		RangeNum:   3,
-		Discipline: "Training LP",
-		DiscType:   "LP",
+		RangeNum:    3,
+		ShooterName: "Max Mustermann",
+		Discipline:  "Training LP",
+		DiscType:    "LP",
 		WarmupShots: []state.Shot{
 			{X: 310, Y: -240, DecValue: 8.7, At: at, IsWarmup: true},
 			{X: -120, Y: 180, DecValue: 9.6, At: at.Add(30 * time.Second), IsWarmup: true},
@@ -67,6 +68,33 @@ func TestRingReaderEncodeURLRoundTrip(t *testing.T) {
 	}
 	if payload["discipline"] != "2.10" {
 		t.Fatalf("discipline=%v want 2.10", payload["discipline"])
+	}
+	if payload["shooter"] != "Max Mustermann" || payload["name"] != "Training LP" {
+		t.Fatalf("shooter=%v name=%v", payload["shooter"], payload["name"])
+	}
+}
+
+func TestRingReaderShooterStandsInForEmptyDiscipline(t *testing.T) {
+	pe := qrformat.MustGet("rr").(qrformat.PayloadJSONExporter)
+	raw, err := pe.EncodePayloadJSON(qrformat.ResultInput{
+		RangeNum:    1,
+		ShooterName: "Max Mustermann",
+		OpenShots:   []qrformat.ShotInput{{DecValue: 10}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Payload struct {
+			Name    string `json:"name"`
+			Shooter string `json:"shooter"`
+		} `json:"payload"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Payload.Name != "Max Mustermann" || env.Payload.Shooter != "" {
+		t.Fatalf("name=%q shooter=%q", env.Payload.Name, env.Payload.Shooter)
 	}
 }
 
@@ -251,5 +279,55 @@ func TestRingReaderSeriesIDUsesEarliestShotClock(t *testing.T) {
 	})
 	if len(ids) != 1 || ids[0] != "2026-08-18-18:34-lg-bahn1-s1" {
 		t.Fatalf("competition-only id=%v want 2026-08-18-18:34-lg-bahn1-s1", ids)
+	}
+}
+
+// A series that can still grow carries no id, so its finished version is not taken for already imported.
+func TestRingReaderSeriesThatCanGrowHaveNoID(t *testing.T) {
+	pe := qrformat.MustGet("rr").(qrformat.PayloadJSONExporter)
+	ids := func(snap state.RangeSnapshot) []string {
+		t.Helper()
+		raw, err := pe.EncodePayloadJSON(qrformat.FromRangeSnapshot(snap))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var env struct {
+			Payload struct {
+				Series []struct {
+					ID string `json:"id"`
+				} `json:"series"`
+			} `json:"payload"`
+		}
+		if err := json.Unmarshal(raw, &env); err != nil {
+			t.Fatal(err)
+		}
+		out := make([]string, len(env.Payload.Series))
+		for i, s := range env.Payload.Series {
+			out[i] = s.ID
+		}
+		return out
+	}
+	at := time.Date(2026, 11, 20, 19, 0, 0, 0, time.UTC)
+	shots := func(n int, warm bool) []state.Shot {
+		out := make([]state.Shot, n)
+		for i := range out {
+			out[i] = state.Shot{DecValue: 10, At: at.Add(time.Duration(i) * time.Second), IsWarmup: warm}
+		}
+		return out
+	}
+
+	// Mid-Wertung: series 1 finished, series 2 open with 5 shots.
+	got := ids(state.RangeSnapshot{RangeNum: 1, DiscType: "LG", WarmupShots: shots(3, true),
+		SeriesShots: [][]state.Shot{shots(10, false)}, Shots: shots(5, false)})
+	want := []string{"2026-11-20-19:00-lg-bahn1-probe1", "2026-11-20-19:00-lg-bahn1-s1", ""}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("ids=%q want %q", got, want)
+	}
+
+	// Still in Probe: the full block keeps its id, the filling one has none.
+	got = ids(state.RangeSnapshot{RangeNum: 1, DiscType: "LG", IsWarmup: true, WarmupShots: shots(13, true)})
+	want = []string{"2026-11-20-19:00-lg-bahn1-probe1", ""}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("warmup ids=%q want %q", got, want)
 	}
 }

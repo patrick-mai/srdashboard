@@ -1,5 +1,10 @@
 # Änderungsnotizen
 
+## v0.6
+
+- **Ring-Reader-QR** — Der Schützenname steht als `shooter` in der Payload. Ring Reader setzt ihn nur in den Titel des PDF-Protokolls. Fehlt die Disziplin, bleibt der Name im Feld `name` und wird nicht doppelt geschickt. Die URL bleibt `https://ringreader.app/import/qr#…`.
+- **Ring-Reader-QR, offene Serie** — Eine Serie, die noch wächst (die offene Wertungsserie, beim Einschießen der letzte Probeblock), hat keine Serien-ID mehr. Wer nach einer Pause scannt und nach der fertigen Serie noch einmal, bekommt die fertige Serie jetzt in Ring Reader. Vorher hielt Ring Reader sie wegen derselben ID für schon importiert.
+
 ## v0.5
 
 - **Darts** — Eine Bahn ist dran, drei Pfeile, dann die nächste. 301, 501 oder 701 (Standard 501), Cricket oder Around the Clock. Double-In und Double-Out sind eigene Schalter und standardmäßig aus. Ein Bust setzt den Rest auf den Stand zu Beginn der Aufnahme zurück und beendet die Aufnahme. Die Reihenfolge folgt den Bahnen, oder ein gewählter Beginner-Stand wirft zuerst. Nach der Aufnahme wartet die Halle kurz; wirft die nächste Bahn früher, geht es sofort weiter. **Nur Fun-Scheibe** ist standardmäßig aus, dann zählt jeder Schuss nach den Koordinaten. Eingeschaltet zählen nur `fun` und `fun_dart`. Einschießen zählt nicht. **Scheibe einmessen** und ein Schuss auf den äußeren Doppel-Draht: der Bull bleibt die Mitte, alle Ringe skalieren gleich.

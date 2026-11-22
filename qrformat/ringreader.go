@@ -20,7 +20,9 @@ const (
 	ringReaderBaseURL = "https://ringreader.app/import/qr#"
 )
 
-// RingReader encodes fmt "rr" per docs/QR_import_RingReader.txt.
+// RingReader encodes fmt "rr" per Ring Reader's QR HowTo
+// (docs/srdashboard-ringreader-protocol-qr/qr-import-howto.de.md).
+// The link stays https://ringreader.app/import/qr# so a scan opens the import.
 type RingReader struct{}
 
 func (RingReader) ID() string    { return "rr" }
@@ -67,6 +69,7 @@ type rrEnvelope struct {
 
 type rrPayload struct {
 	Name       string     `json:"name,omitempty"`
+	Shooter    string     `json:"shooter,omitempty"` // only the PDF protocol's title uses it
 	Discipline string     `json:"discipline,omitempty"`
 	Date       string     `json:"date"`
 	Series     []rrSeries `json:"series"`
@@ -94,10 +97,17 @@ func buildRingReaderEnvelope(snap ResultInput) rrEnvelope {
 	series := make([]rrSeries, 0, 1+len(snap.Series)+1)
 	scale := dsgPerMm(snap.DiscType)
 
+	// A series that can still grow gets no id. Its finished version would reuse the id, and Ring
+	// Reader would skip it as already imported; without an id Ring Reader dedups by content.
+
 	// Probe/warmup: same 10-shot series split as Wertung (Ring Reader keeps series boundaries).
 	for i, chunk := range chunkShots(snap.WarmupShots, 10) {
+		id := fmt.Sprintf("%s-probe%d", base, i+1)
+		if snap.IsWarmup && len(chunk) < 10 {
+			id = ""
+		}
 		series = append(series, rrSeries{
-			ID:    fmt.Sprintf("%s-probe%d", base, i+1),
+			ID:    id,
 			Trial: true,
 			Shots: mapRRShots(chunk, scale),
 		})
@@ -110,16 +120,14 @@ func buildRingReaderEnvelope(snap ResultInput) rrEnvelope {
 		})
 	}
 	if len(snap.OpenShots) > 0 {
-		n := len(snap.Series) + 1
-		series = append(series, rrSeries{
-			ID:    fmt.Sprintf("%s-s%d", base, n),
-			Shots: mapRRShots(snap.OpenShots, scale),
-		})
+		series = append(series, rrSeries{Shots: mapRRShots(snap.OpenShots, scale)})
 	}
 
+	shooter := strings.TrimSpace(snap.ShooterName)
 	name := strings.TrimSpace(snap.Discipline)
 	if name == "" {
-		name = strings.TrimSpace(snap.ShooterName)
+		// The name stands in for the discipline; sending it twice would title the PDF "Max · Max".
+		name, shooter = shooter, ""
 	}
 
 	return rrEnvelope{
@@ -128,6 +136,7 @@ func buildRingReaderEnvelope(snap ResultInput) rrEnvelope {
 		Fmt: "rr",
 		Payload: rrPayload{
 			Name:       name,
+			Shooter:    shooter,
 			Discipline: disc,
 			Date:       date.Format(time.RFC3339),
 			Series:     series,

@@ -2,7 +2,7 @@
 
 Live hall display for **DISAG OpticScore**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins.
 
-**Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.5](CHANGELOG.md).
+**Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.6](CHANGELOG.md).
 
 Comments at the [meisterschuetzen.org](https://meisterschuetzen.org) forum or here.
 
@@ -55,7 +55,7 @@ Every stand with shots has a **QR** button in the lane header. It encodes the cu
 
 1. Finish (or pause) the series on OpticScore.
 2. Tap **QR** on that stand.
-3. Scan the code with a phone — Ring Reader imports warmup and competition shots (series split every 10, same as the Wertung).
+3. Scan the code with a phone — Ring Reader imports warmup and competition shots (series split every 10, same as the Wertung). The shooter's name is in the payload for the PDF title. A series that can still grow (the open scoring series, or the last sighting block while sighting is still running) is sent without a series id, so a later scan of the finished series still imports.
 
 The dialog can also show the JSON payload (debug / copy). PNG and metadata are available at `/api/qr.png?range=N&fmt=rr` if you need the code outside the UI.
 
