@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<pluginConfig id="munitionstest">
-  <lotsJson>[{&quot;id&quot;:1,&quot;name&quot;:&quot;R50&quot;},{&quot;id&quot;:2,&quot;name&quot;:&quot;R10&quot;},{&quot;id&quot;:3,&quot;name&quot;:&quot;Club&quot;},{&quot;id&quot;:4,&quot;name&quot;:&quot;Training&quot;},{&quot;id&quot;:5,&quot;name&quot;:&quot;Grob&quot;},{&quot;id&quot;:7,&quot;name&quot;:&quot;R50&quot;}]</lotsJson>
-  <nextId>8</nextId>
-</pluginConfig>
