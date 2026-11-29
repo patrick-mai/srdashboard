@@ -34,11 +34,12 @@
       } catch (e) { /* ignore */ }
     })();
   </script>
-  <link rel="stylesheet" href="/style.css?v=range-disc">
+  <link rel="stylesheet" href="/style.css?v=aim-persist">
 </head>
 <body>
   <div id="shooter-app" hidden></div>
   <div id="config-app" hidden></div>
+  <div id="wps-app" hidden></div>
   <div id="master-chrome">
     <header class="side-rail" id="top-bar">
       <div class="side-rail-slim">
@@ -84,7 +85,7 @@
     </div>
   </div>
   <script src="/auth.js"></script>
-  <script src="/target-core.js?v=disc-label"></script>
+  <script src="/target-core.js?v=aim-persist"></script>
   <script src="/plugin-shell.js?v=view-dedupe"></script>
   <script src="/rulebook.js?v=rulebook"></script>
   <script src="/config-editor.js?v=range-disc"></script>
@@ -95,8 +96,9 @@
       const boot = (window.SRMode && window.SRMode.ready) || Promise.resolve();
       boot.finally(function () {
         const s = document.createElement('script');
-        if (display === 'shooter') s.src = '/shooter.js';
+        if (display === 'shooter') s.src = '/shooter.js?v=stand-apk';
         else if (display === 'config') s.src = '/config-page.js';
+        else if (display === 'wps') s.src = '/wps.js?v=wps-8';
         else s.src = '/master.js?v=crc-header-switch';
         document.body.appendChild(s);
       });

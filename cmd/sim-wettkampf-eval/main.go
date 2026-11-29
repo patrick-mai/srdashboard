@@ -31,7 +31,7 @@ var shotIDs map[string][2]string
 
 func main() {
 	httpBase := flag.String("http", "http://127.0.0.1:8080", "dashboard HTTP")
-	udpAddr := flag.String("udp", "127.0.0.1:30169", "dashboard UDP")
+	udpAddr := flag.String("udp", "127.0.0.1:5000", "dashboard UDP")
 	pause := flag.Duration("pause", 20*time.Millisecond, "delay between shots")
 	scenario := flag.String("scenario", "full", "full, dual5 (2×5 LGA 30), club5, fourteam (14 shooters / 4 Mannschaften), or club24 (24 shooters / 6 Mannschaften)")
 	kind := flag.String("program", "LG40", "club5 program: LG40 or LGA30")

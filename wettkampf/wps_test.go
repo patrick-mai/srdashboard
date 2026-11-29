@@ -1,0 +1,145 @@
+package wettkampf
+
+import (
+	"path/filepath"
+	"testing"
+
+	"srdashboard/state"
+)
+
+func TestWpsBest3UsesWholeValues(t *testing.T) {
+	// 9.9, 10.5, 8.2, 9.1, 7.9 → ints 9,10,8,9,7 → best3 = 10+9+9 = 28
+	full := []int{9, 10, 8, 9, 7}
+	if got := best3IntFromFull(full); got != 28 {
+		t.Fatalf("best3=%d want 28", got)
+	}
+}
+
+func TestWpsDiceSumAndClamp(t *testing.T) {
+	dice := normalizeDice([]int{6, 5, 4, 3, 2, 1, 0, 7, -1})
+	if dice[6] != 0 || dice[7] != 0 || dice[8] != 0 {
+		t.Fatalf("clamp failed: %#v", dice)
+	}
+	if sum := diceSum(dice); sum != 21 {
+		t.Fatalf("diceSum=%d want 21", sum)
+	}
+}
+
+func TestWpsObserveStoresShotsAndRanking(t *testing.T) {
+	s, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := state.RangeSnapshot{
+		RangeNum:    1,
+		ShooterName: "Anna Müller",
+		ClubName:    "SV Adler",
+		TeamName:    "Adler I",
+		IsWarmup:    false,
+		ShotNumber:  5,
+		TotalShotsToFire: 5,
+		Shots: []state.Shot{
+			{FullValue: 9, DecValue: 9.9, IsHot: true},
+			{FullValue: 10, DecValue: 10.5, IsHot: true},
+			{FullValue: 8, DecValue: 8.2, IsHot: true},
+			{FullValue: 9, DecValue: 9.1, IsHot: true},
+			{FullValue: 7, DecValue: 7.9, IsHot: true},
+		},
+	}
+	s.Observe(snap)
+	v := s.View()
+	if len(v.Roster) != 1 {
+		t.Fatalf("roster=%#v", v.Roster)
+	}
+	r := v.Roster[0]
+	if len(r.WpsShots) != 5 || r.WpsShots[0].DecValue != 9.9 {
+		t.Fatalf("shots=%#v", r.WpsShots)
+	}
+	if r.WpsBest3Int != 28 {
+		t.Fatalf("best3=%d", r.WpsBest3Int)
+	}
+	if len(v.WpsRanking) != 1 || v.WpsRanking[0].Rank != 1 || v.WpsRanking[0].Best3Int != 28 {
+		t.Fatalf("ranking=%#v", v.WpsRanking)
+	}
+}
+
+func TestWpsPatchCategoryAndDice(t *testing.T) {
+	s, _ := Open("")
+	s.Observe(state.RangeSnapshot{
+		RangeNum: 1, ShooterName: "Jonas Becker", ClubName: "SV Adler",
+		Shots: []state.Shot{
+			{FullValue: 10, DecValue: 10.2, IsHot: true},
+			{FullValue: 9, DecValue: 9.4, IsHot: true},
+			{FullValue: 9, DecValue: 9.0, IsHot: true},
+			{FullValue: 8, DecValue: 8.5, IsHot: true},
+			{FullValue: 8, DecValue: 8.1, IsHot: true},
+		},
+		ShotNumber: 5, TotalShotsToFire: 5,
+	})
+	key := s.View().Roster[0].Key
+	cat := WpsCategorySchueler
+	dice := []int{6, 6, 6, 1, 2, 3, 4, 5, 6}
+	v := s.Apply(Patch{Roster: []RosterPatch{{
+		Key: key, WpsCategory: &cat, WpsDice: dice,
+	}}})
+	r := v.Roster[0]
+	if r.WpsCategory != WpsCategorySchueler {
+		t.Fatalf("category=%q", r.WpsCategory)
+	}
+	if r.WpsDiceSum != 39 {
+		t.Fatalf("diceSum=%d", r.WpsDiceSum)
+	}
+	// best3 of 10,9,9,8,8 = 28; total = 28+39 = 67
+	if r.WpsBest3Int != 28 || r.WpsTotal != 67 {
+		t.Fatalf("best3=%d total=%d", r.WpsBest3Int, r.WpsTotal)
+	}
+	if len(v.WpsRanking) != 1 || v.WpsRanking[0].Total != 67 {
+		t.Fatalf("ranking=%#v", v.WpsRanking)
+	}
+	// team assignment must survive a WPS-only patch
+	if r.TeamID == "" {
+		t.Fatal("team cleared by wps patch")
+	}
+}
+
+func TestWpsRankingSortAndPersist(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "wettkampf.xml")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Observe(state.RangeSnapshot{
+		RangeNum: 1, ShooterName: "A Low", ClubName: "Club",
+		Shots: []state.Shot{{FullValue: 8, DecValue: 8.1, IsHot: true}},
+		ShotNumber: 1,
+	})
+	s.Observe(state.RangeSnapshot{
+		RangeNum: 2, ShooterName: "B High", ClubName: "Club",
+		Shots: []state.Shot{{FullValue: 10, DecValue: 10.5, IsHot: true}},
+		ShotNumber: 1,
+	})
+	high := WpsCategoryMaennlich
+	low := WpsCategoryWeiblich
+	s.Apply(Patch{Roster: []RosterPatch{
+		{Key: RosterKey("B High", "Club"), WpsCategory: &high, WpsDice: []int{6, 6, 6, 6, 6, 6, 6, 6, 6}},
+		{Key: RosterKey("A Low", "Club"), WpsCategory: &low, WpsDice: []int{1, 1, 1, 1, 1, 1, 1, 1, 1}},
+	}})
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := s2.View()
+	if len(v.WpsRanking) != 2 {
+		t.Fatalf("ranking len=%d", len(v.WpsRanking))
+	}
+	if v.WpsRanking[0].Name != "B High" || v.WpsRanking[0].Rank != 1 {
+		t.Fatalf("first=%#v", v.WpsRanking[0])
+	}
+	if v.WpsRanking[1].Name != "A Low" {
+		t.Fatalf("second=%#v", v.WpsRanking[1])
+	}
+}

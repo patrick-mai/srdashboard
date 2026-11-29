@@ -77,7 +77,7 @@ func Load(path string) (*Config, error) {
 
 func applyDefaults(cfg *Config) {
 	if cfg.UDPPort == 0 {
-		cfg.UDPPort = 30169
+		cfg.UDPPort = 5000
 	}
 	cfg.UDPForward = strings.TrimSpace(cfg.UDPForward)
 	if cfg.Ranges == 0 {

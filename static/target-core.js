@@ -149,6 +149,10 @@ let seriesFocusByRange = {};
 let allShotsOverlapByKey = {};
 /** Last-10 chart bar index currently hovered (null/undefined = none). */
 let hoverBarIdxByRange = {};
+/** Scheibe shot index hovered directly (null/undefined = none). */
+let hoverShotIdxByRange = {};
+/** Shot index whose archived Zielweg is pinned by click/tap. */
+let pinnedShotIdxByRange = {};
 
 function viewKey(rangeData, rangeNum) {
   const sid = rangeData && (rangeData.sessionResultId || rangeData.resultId);
@@ -290,8 +294,18 @@ function isRangeInactive(num) {
   return !!inactiveRangeSet()[Number(num)];
 }
 
+function isCondensedHallPlugin(id) {
+  return id === 'classic-range-condensed' || id === 'wps';
+}
+
+function condensedHallApi(id) {
+  if (id === 'wps') return window.SRWPS || null;
+  if (id === 'classic-range-condensed') return window.SRClassicRangeCondensed || null;
+  return null;
+}
+
 function wettkampfTileEnabled() {
-  return hallPluginId === 'classic-range-condensed' && config.wettkampfVisible !== false;
+  return isCondensedHallPlugin(hallPluginId) && config.wettkampfVisible !== false;
 }
 
 function isWettkampfPanel(panel) {
@@ -572,9 +586,10 @@ function applyDisciplineOverride(rangeNum, mode) {
   updatePluginPanelHeader(n, rangeData);
   const mount = panel && panel.querySelector('.range-plugin-view');
   const hall = getHallPluginId();
-  if (mount && hall === 'classic-range-condensed' && window.SRClassicRangeCondensed) {
-    window.SRClassicRangeCondensed.fillHeader(panel.querySelector('.range-header'), rangeData);
-    window.SRClassicRangeCondensed.paint(mount, rangeData);
+  const condensed = condensedHallApi(hall);
+  if (mount && isCondensedHallPlugin(hall) && condensed) {
+    condensed.fillHeader(panel.querySelector('.range-header'), rangeData);
+    condensed.paint(mount, rangeData);
   } else if (mount && typeof renderClassicRangeView === 'function') {
     renderClassicRangeView(mount, rangeData);
   }
@@ -1157,6 +1172,8 @@ function setupZoomHandlers(viewport, fallbackRangeNum) {
 
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
+    // Shot pellets own click/hover for Zielweg replay — do not start a pan.
+    if (e.target && e.target.closest && e.target.closest('circle[data-shot-idx]')) return;
     const n = currentRangeNum();
     const svg = getSvg();
     if (!Number.isFinite(n) || !svg) return;
@@ -1336,7 +1353,10 @@ function upsertShotCircles(shotsGroup, shots, rangeNum) {
     fill.setAttribute('r', String(fillR));
     fill.setAttribute('fill', paint);
     fill.setAttribute('fill-opacity', warmupShot ? '0.42' : '1');
-    fill.setAttribute('stroke', 'none');
+    // Transparent stroke enlarges the hit target for Zielweg hover/click.
+    fill.setAttribute('stroke', 'transparent');
+    fill.setAttribute('stroke-width', String(Math.max(fillR * 2.2, getShotPelletRadius(rangeNum))));
+    fill.style.cursor = 'pointer';
     const dec = Number(s.decValue);
     if (Number.isFinite(dec)) fill.setAttribute('data-dec-value', String(dec));
     else fill.removeAttribute('data-dec-value');
@@ -1382,6 +1402,7 @@ function upsertShotCircles(shotsGroup, shots, rangeNum) {
     if (!Number.isFinite(idx) || idx >= shots.length) ringG.removeChild(c);
   });
 
+  wireShotTraceFocus(shotsGroup, rangeNum);
   paintHoverForRange(rangeNum);
 }
 
@@ -1469,6 +1490,8 @@ function renderTarget(container, rangeData, isWarmup, opts) {
   container.classList.toggle('series-focus', focusingSeries);
   container.classList.toggle('all-shots-overlap', !!disp.allShotsOverlap);
   container.classList.toggle('warmup', displayIsWarmup(rangeData, disp));
+  noteTraceShots(rangeNum, rangeData);
+  paintTrace(rangeNum);
 }
 
 const DEFAULT_CHART_COLORS = {
@@ -1540,6 +1563,62 @@ function chartBarToShotIndex(rangeNum, barIdx, rangeData, host) {
   return shotIdx;
 }
 
+/** Inverse of chartBarToShotIndex for chart highlight while a scheibe shot is focused. */
+function shotIndexToChartBar(rangeNum, shotIdx, rangeData, host) {
+  if (shotIdx == null || !Number.isFinite(shotIdx) || shotIdx < 0) return null;
+  const src = rangeData || liveRangeData(rangeNum);
+  if (!src) return shotIdx;
+  const disp = displayOpts(host, src);
+  const shots = shotsForDisplay(src, disp);
+  const values = last10ForDisplay(src, disp);
+  if (!shots.length || shotIdx >= shots.length) return null;
+  if (values.length === shots.length) {
+    return shotIdx < values.length ? shotIdx : null;
+  }
+  const barIdx = shotIdx + (values.length - shots.length);
+  if (barIdx < 0 || barIdx >= values.length) return null;
+  return barIdx;
+}
+
+/** Pellet hover → chart hover → pin → live (−1). */
+function focusedShotIndex(rangeNum, rangeData, host) {
+  const pellet = hoverShotIdxByRange[rangeNum];
+  if (pellet != null && Number.isFinite(pellet) && pellet >= 0) return pellet;
+  const barIdx = hoverBarIdxByRange[rangeNum];
+  if (barIdx != null) {
+    const fromChart = chartBarToShotIndex(rangeNum, barIdx, rangeData, host);
+    if (fromChart >= 0) return fromChart;
+  }
+  const pinned = pinnedShotIdxByRange[rangeNum];
+  if (pinned != null && Number.isFinite(pinned) && pinned >= 0) return pinned;
+  return -1;
+}
+
+function clearShotTraceFocus(rangeNum) {
+  if (!Number.isFinite(rangeNum)) return;
+  delete hoverShotIdxByRange[rangeNum];
+  delete hoverBarIdxByRange[rangeNum];
+  delete pinnedShotIdxByRange[rangeNum];
+}
+
+function setShotHover(rangeNum, shotIdx) {
+  if (!Number.isFinite(rangeNum)) return;
+  const next = (shotIdx == null || !Number.isFinite(shotIdx) || shotIdx < 0) ? undefined : shotIdx;
+  if (hoverShotIdxByRange[rangeNum] === next) return;
+  if (next == null) delete hoverShotIdxByRange[rangeNum];
+  else hoverShotIdxByRange[rangeNum] = next;
+  paintHoverForRange(rangeNum);
+}
+
+function toggleShotTracePin(rangeNum, shotIdx) {
+  if (!Number.isFinite(rangeNum) || !Number.isFinite(shotIdx) || shotIdx < 0) return;
+  if (pinnedShotIdxByRange[rangeNum] === shotIdx) delete pinnedShotIdxByRange[rangeNum];
+  else pinnedShotIdxByRange[rangeNum] = shotIdx;
+  delete hoverShotIdxByRange[rangeNum];
+  delete hoverBarIdxByRange[rangeNum];
+  paintHoverForRange(rangeNum);
+}
+
 function hoverValueLabel(barIdx, value) {
   const n = Number(value);
   const val = Number.isFinite(n) ? n.toFixed(1) : '–';
@@ -1549,8 +1628,16 @@ function hoverValueLabel(barIdx, value) {
 function forEachRangeHost(rangeNum, fn) {
   if (!Number.isFinite(rangeNum)) return;
   document.querySelectorAll(
-    '.range-panel[data-range="' + rangeNum + '"], .classic-range-view[data-range="' + rangeNum + '"]'
-  ).forEach(fn);
+    '.range-panel[data-range="' + rangeNum + '"], .classic-range-view[data-range="' + rangeNum + '"], ' +
+    '.crc-view[data-range="' + rangeNum + '"], #shooter-plugin-view'
+  ).forEach(function (el) {
+    if (el.id === 'shooter-plugin-view') {
+      if (!window.SRDisplay || SRDisplay.display !== 'shooter' || Number(SRDisplay.rangeNum) !== Number(rangeNum)) {
+        return;
+      }
+    }
+    fn(el);
+  });
 }
 
 function ensureShotHoverOverlay(shotsGroup) {
@@ -1662,17 +1749,21 @@ function paintChartBarHover(container, barIdx) {
 
 function paintHoverForRange(rangeNum) {
   if (!Number.isFinite(rangeNum)) return;
-  const barIdx = hoverBarIdxByRange[rangeNum];
   forEachRangeHost(rangeNum, function (host) {
     const data = host._paintedRange || liveRangeData(rangeNum);
-    const shotIdx = barIdx == null ? -1 : chartBarToShotIndex(rangeNum, barIdx, data, host);
+    const shotIdx = focusedShotIndex(rangeNum, data, host);
+    const barIdx = shotIdx < 0
+      ? hoverBarIdxByRange[rangeNum]
+      : shotIndexToChartBar(rangeNum, shotIdx, data, host);
     host.querySelectorAll('.target-shots').forEach(function (g) {
       paintShotHoverOnGroup(g, rangeNum, shotIdx);
+      g.classList.toggle('trace-pinned', pinnedShotIdxByRange[rangeNum] != null && shotIdx === pinnedShotIdxByRange[rangeNum]);
     });
     host.querySelectorAll('.last10-chart-wrap').forEach(function (wrap) {
-      paintChartBarHover(wrap, barIdx);
+      paintChartBarHover(wrap, barIdx != null ? barIdx : null);
     });
   });
+  paintTrace(rangeNum);
 }
 
 function setChartHover(rangeNum, barIdx) {
@@ -1701,6 +1792,45 @@ function wireLast10ChartHover(container, rangeNum) {
   });
   container.addEventListener('pointerleave', function () {
     setChartHover(parseInt(container.dataset.rangeNum, 10), null);
+  });
+}
+
+function shotCircleFromEvent(ev, root) {
+  const hit = ev.target && ev.target.closest && ev.target.closest('circle[data-shot-idx]');
+  if (!hit || (root && !root.contains(hit))) return null;
+  // Rings are decorative; fills (and CRC promoted last-shot fills) carry the hit target.
+  if (hit.closest && hit.closest('.target-shots-ring')) return null;
+  return hit;
+}
+
+/** Hover/click a scheibe shot to replay its archived Zielweg (pin sticks until next tap/shot). */
+function wireShotTraceFocus(shotsGroup, rangeNum) {
+  if (!shotsGroup || !Number.isFinite(rangeNum)) return;
+  shotsGroup.dataset.rangeNum = String(rangeNum);
+  if (shotsGroup.dataset.traceFocusWired === '1') return;
+  shotsGroup.dataset.traceFocusWired = '1';
+  shotsGroup.addEventListener('pointermove', function (ev) {
+    const n = parseInt(shotsGroup.dataset.rangeNum, 10);
+    const hit = shotCircleFromEvent(ev, shotsGroup);
+    if (hit) {
+      const idx = parseInt(hit.getAttribute('data-shot-idx'), 10);
+      setShotHover(n, Number.isFinite(idx) ? idx : null);
+    } else {
+      setShotHover(n, null);
+    }
+  });
+  shotsGroup.addEventListener('pointerleave', function () {
+    setShotHover(parseInt(shotsGroup.dataset.rangeNum, 10), null);
+  });
+  shotsGroup.addEventListener('click', function (ev) {
+    const n = parseInt(shotsGroup.dataset.rangeNum, 10);
+    const hit = shotCircleFromEvent(ev, shotsGroup);
+    if (!hit) return;
+    const idx = parseInt(hit.getAttribute('data-shot-idx'), 10);
+    if (!Number.isFinite(idx)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    toggleShotTracePin(n, idx);
   });
 }
 
@@ -2679,7 +2809,7 @@ function ensureWettkampfPanel(grid) {
     panel.appendChild(header);
     const mount = document.createElement('div');
     mount.className = 'range-plugin-view crc-wettkampf-view';
-    mount.dataset.pluginId = 'classic-range-condensed';
+    mount.dataset.pluginId = hallPluginId || 'classic-range-condensed';
     panel.appendChild(mount);
     grid.appendChild(panel);
   }
@@ -2697,14 +2827,18 @@ function updatePluginPanelHeader(rangeNum, rangeData) {
   if (!header) return;
   const data = rangeData || { rangeNum: rangeNum };
   const mount = panel.querySelector('.range-plugin-view');
-  const condensed = hallPluginId === 'classic-range-condensed' ||
-    (mount && mount.dataset.pluginId === 'classic-range-condensed');
+  const condensed = isCondensedHallPlugin(hallPluginId) ||
+    (mount && isCondensedHallPlugin(mount.dataset.pluginId));
   if (condensed) {
     // Do not paint Classic QR/chip/title chrome while Condensed is active —
     // a live frame before crc-panel is set used to mix the two headers.
-    if (window.SRClassicRangeCondensed) {
+    const api = condensedHallApi(hallPluginId) ||
+      condensedHallApi(mount && mount.dataset.pluginId) ||
+      window.SRClassicRangeCondensed ||
+      window.SRWPS;
+    if (api) {
       panel.classList.add('crc-panel');
-      window.SRClassicRangeCondensed.fillHeader(header, data);
+      api.fillHeader(header, data);
     }
     return;
   }
@@ -2734,7 +2868,8 @@ function render(data) {
 
 function paintWettkampfTile() {
   if (!wettkampfTileEnabled()) return;
-  const fn = window.SRClassicRangeCondensed && window.SRClassicRangeCondensed.paintWettkampf;
+  const api = condensedHallApi(hallPluginId) || window.SRClassicRangeCondensed || window.SRWPS;
+  const fn = api && api.paintWettkampf;
   if (typeof fn !== 'function') return;
   const panel = document.querySelector('.range-panel[data-slot="wettkampf"]');
   if (!panel) return;
@@ -2750,6 +2885,575 @@ async function poll() {
   } catch (e) {
     console.warn('Poll failed:', e);
   }
+}
+
+const traceByRange = {};
+const TRACE_FOLLOW_MS = 2000;
+
+function ensureTraceState(rangeNum) {
+  if (!traceByRange[rangeNum]) {
+    traceByRange[rangeNum] = {
+      points: [],
+      gen: 0,
+      dx: 0,
+      dy: 0,
+      anchor: null,
+      lockedGen: null,
+      shotNumber: 0,
+      baseline: false,
+      pendingShot: null,
+      pendingGen: 0,
+      pendingKey: '',
+      lockedKey: '',
+      archive: {},
+      savedZoom: null,
+      followUntil: 0,
+      followTimer: 0,
+      deferredGen: 0,
+      deferredPoints: null
+    };
+  }
+  return traceByRange[rangeNum];
+}
+
+function tracePointsOf(msg) {
+  const raw = (msg && msg.points) || [];
+  const out = [];
+  for (let i = 0; i < raw.length && out.length < 400; i++) {
+    const x = Number(raw[i].x);
+    const y = Number(raw[i].y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (Math.abs(x) > 200 || Math.abs(y) > 200) continue;
+    out.push({ x: x, y: y });
+  }
+  return out;
+}
+
+function insertTraceAnchor(points, anchor) {
+  if (!anchor || !points.length) return points;
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < points.length; i++) {
+    const d = Math.hypot(points[i].x - anchor.x, points[i].y - anchor.y);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  if (bestD < 0.02) return points;
+  const out = points.slice();
+  out.splice(best, 0, { x: anchor.x, y: anchor.y });
+  return out;
+}
+
+function traceDist(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function clearFollowHold(st) {
+  if (!st) return;
+  if (st.followTimer) {
+    clearTimeout(st.followTimer);
+    st.followTimer = 0;
+  }
+  st.followUntil = 0;
+  st.deferredGen = 0;
+  st.deferredPoints = null;
+}
+
+function followOpen(st) {
+  return !!(st && st.followUntil && Date.now() < st.followUntil && st.anchor && st.lockedKey);
+}
+
+function pointNear(points, target, tol) {
+  for (let i = 0; i < points.length; i++) {
+    if (traceDist(points[i], target) <= tol) return i;
+  }
+  return -1;
+}
+
+// Same shot's trace keeps the OpticScore hole as origin. A buffer that still
+// contains the anchor, or that continues from the tail, belongs to this shot.
+// Anything else is the next aim and waits until the follow-through hold ends.
+function adoptFollow(existing, anchor, incoming) {
+  if (!incoming.length) return { points: existing, kept: true };
+  if (pointNear(incoming, anchor, 0.5) >= 0) return { points: incoming, kept: true };
+  const last = existing.length ? existing[existing.length - 1] : anchor;
+  const overlap = pointNear(incoming, last, 0.3);
+  if (overlap >= 0) {
+    if (incoming.length >= existing.length - 2) return { points: incoming, kept: true };
+    const out = existing.slice();
+    for (let i = overlap + 1; i < incoming.length && out.length < 400; i++) out.push(incoming[i]);
+    return { points: out, kept: true };
+  }
+  if (traceDist(incoming[0], last) <= 8) {
+    const out = existing.slice();
+    for (let i = 0; i < incoming.length && out.length < 400; i++) out.push(incoming[i]);
+    return { points: out, kept: true };
+  }
+  return { points: existing, kept: false };
+}
+
+function scheduleFollowRelease(rangeNum) {
+  const st = traceByRange[rangeNum];
+  if (!st || !st.followUntil) return;
+  if (st.followTimer) clearTimeout(st.followTimer);
+  const token = st.followUntil;
+  const wait = Math.max(0, token - Date.now());
+  st.followTimer = setTimeout(function () {
+    const cur = traceByRange[rangeNum];
+    if (!cur || cur.followUntil !== token) return;
+    cur.followTimer = 0;
+    cur.followUntil = 0;
+    if (!cur.deferredPoints) return;
+    storeLockedTrace(cur);
+    cur.gen = cur.deferredGen;
+    cur.points = cur.deferredPoints;
+    cur.lockedGen = null;
+    cur.lockedKey = '';
+    cur.anchor = null;
+    cur.dx = 0;
+    cur.dy = 0;
+    cur.deferredGen = 0;
+    cur.deferredPoints = null;
+    paintTrace(rangeNum);
+  }, wait + 30);
+}
+
+function traceSpread(points) {
+  if (!points || points.length < 2) return 0;
+  let max = 0;
+  const a = points[0];
+  for (let i = 1; i < points.length; i++) {
+    const d = traceDist(points[i], a);
+    if (d > max) max = d;
+  }
+  return max;
+}
+
+function tryPinTrace(rangeNum) {
+  const st = traceByRange[rangeNum];
+  if (!st || !st.pendingShot || !st.points.length) return;
+  if (st.lockedGen === st.gen && st.anchor) return;
+  const anchor = st.points[st.points.length - 1];
+  const ts = getTargetScale(rangeNum);
+  const unit = ts.dsgPerSvgUnit || 100;
+  const sx = st.pendingShot.x / unit;
+  const sy = st.pendingShot.y / unit;
+  if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+  st.anchor = { x: anchor.x, y: anchor.y };
+  st.dx = sx - anchor.x;
+  st.dy = sy - anchor.y;
+  st.lockedGen = st.gen;
+  st.lockedKey = st.pendingKey || '';
+  st.pendingShot = null;
+  st.pendingKey = '';
+  st.followUntil = Date.now() + TRACE_FOLLOW_MS;
+  st.deferredGen = 0;
+  st.deferredPoints = null;
+  storeLockedTrace(st);
+  scheduleFollowRelease(rangeNum);
+}
+
+function aimTraceFromShot(shot) {
+  const raw = shot && shot.aimTrace;
+  if (!raw || !raw.length) return null;
+  const points = [];
+  for (let i = 0; i < raw.length && points.length < 400; i++) {
+    const x = Number(raw[i].x);
+    const y = Number(raw[i].y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (Math.abs(x) > 200 || Math.abs(y) > 200) continue;
+    points.push({ x: x, y: y });
+  }
+  if (!points.length) return null;
+  const unit = (getTargetScale(null).dsgPerSvgUnit) || 100;
+  const sx = Number(shot.x) / unit;
+  const sy = Number(shot.y) / unit;
+  const anchor = points[points.length - 1];
+  const dx = Number.isFinite(sx) ? sx - anchor.x : 0;
+  const dy = Number.isFinite(sy) ? sy - anchor.y : 0;
+  return {
+    points: points,
+    dx: dx,
+    dy: dy,
+    anchor: { x: anchor.x, y: anchor.y }
+  };
+}
+
+/** Rebuild per-shot Zielweg archive from server aimTrace (survives browser refresh). */
+function hydrateAimTraces(rangeNum, rangeData) {
+  if (!Number.isFinite(rangeNum) || !rangeData) return;
+  const st = ensureTraceState(rangeNum);
+  function ingest(shot) {
+    if (!shot) return;
+    const key = shotTraceKey(shot);
+    if (!key || st.archive[key]) return;
+    const model = aimTraceFromShot(shot);
+    if (model) st.archive[key] = model;
+  }
+  (rangeData.shots || []).forEach(ingest);
+  (rangeData.warmupShots || []).forEach(ingest);
+  const series = rangeData.seriesShots || [];
+  for (let s = 0; s < series.length; s++) {
+    (series[s] || []).forEach(ingest);
+  }
+}
+
+function noteTraceShots(rangeNum, rangeData) {
+  const st = ensureTraceState(rangeNum);
+  const shots = (rangeData && rangeData.shots) || [];
+  const shotNumber = rangeData && Number(rangeData.shotNumber) || 0;
+  if (!st.baseline) {
+    st.baseline = true;
+    st.shotNumber = shotNumber;
+    hydrateAimTraces(rangeNum, rangeData);
+    return;
+  }
+  if (shotNumber < st.shotNumber) {
+    st.points = [];
+    st.anchor = null;
+    st.lockedGen = null;
+    st.dx = 0;
+    st.dy = 0;
+    st.pendingShot = null;
+    st.pendingGen = 0;
+    st.pendingKey = '';
+    st.lockedKey = '';
+    st.archive = {};
+    st.savedZoom = null;
+    clearFollowHold(st);
+    clearShotTraceFocus(rangeNum);
+    st.shotNumber = shotNumber;
+    hydrateAimTraces(rangeNum, rangeData);
+    return;
+  }
+  if (isFrozenSessionData(rangeData)) {
+    hydrateAimTraces(rangeNum, rangeData);
+    return;
+  }
+  if (shotNumber > st.shotNumber) {
+    clearShotTraceFocus(rangeNum);
+    storeLockedTrace(st);
+    if (st.followTimer) {
+      clearTimeout(st.followTimer);
+      st.followTimer = 0;
+    }
+    st.followUntil = 0;
+    const last = shots[shots.length - 1];
+    const used = st.lockedGen === st.gen && st.anchor;
+    if (last && Number.isFinite(Number(last.x)) && Number.isFinite(Number(last.y))) {
+      st.pendingShot = { x: Number(last.x), y: Number(last.y) };
+      st.pendingKey = shotTraceKey(last);
+      if (st.deferredPoints && st.deferredPoints.length && st.deferredGen && st.deferredGen !== st.lockedGen) {
+        st.gen = st.deferredGen;
+        st.points = st.deferredPoints;
+        st.lockedGen = null;
+        st.lockedKey = '';
+        st.anchor = null;
+        st.dx = 0;
+        st.dy = 0;
+      } else if (!used) {
+        st.lockedGen = null;
+        st.lockedKey = '';
+        st.anchor = null;
+      }
+    }
+    st.deferredGen = 0;
+    st.deferredPoints = null;
+    st.shotNumber = shotNumber;
+  }
+  hydrateAimTraces(rangeNum, rangeData);
+  tryPinTrace(rangeNum);
+}
+
+function shooterAimText(phase, pointCount) {
+  if (phase === 'calibration') {
+    if (pointCount > 0) return 'Kalibrierungsschuss';
+    return 'Kalibrierungsschuss. Auf die Scheibe halten.';
+  }
+  if (phase === 'shot') return 'Gewerteter Schuss';
+  return '';
+}
+
+function paintShooterAim(rangeNum, phase, pointCount) {
+  if (!window.SRDisplay || SRDisplay.display !== 'shooter' || Number(SRDisplay.rangeNum) !== Number(rangeNum)) return;
+  const el = document.getElementById('shooter-aim');
+  if (!el) return;
+  const text = shooterAimText(phase, pointCount);
+  el.hidden = !text;
+  el.textContent = text;
+}
+
+function renderTrace(rangeNum, msg) {
+  const st = ensureTraceState(rangeNum);
+  const gen = Number(msg && msg.gen) || 0;
+  const incoming = tracePointsOf(msg);
+  const phase = (msg && msg.phase) || '';
+  st.phase = phase;
+  if (incoming.length && traceSpread(incoming) < 0.4 && traceSpread(st.points) >= 0.4) {
+    tryPinTrace(rangeNum);
+    storeLockedTrace(st);
+    paintTrace(rangeNum);
+    paintShooterAim(rangeNum, phase, (st.points || []).length);
+    return;
+  }
+  if (gen !== st.gen && followOpen(st)) {
+    const adopted = adoptFollow(st.points, st.anchor, incoming);
+    if (adopted.kept) {
+      st.gen = gen;
+      st.lockedGen = gen;
+      st.points = adopted.points;
+      st.deferredGen = 0;
+      st.deferredPoints = null;
+      storeLockedTrace(st);
+      paintTrace(rangeNum);
+      paintShooterAim(rangeNum, phase, (st.points || []).length);
+      return;
+    }
+    clearFollowHold(st);
+  }
+  if (gen !== st.gen) {
+    storeLockedTrace(st);
+    st.gen = gen;
+    st.lockedGen = null;
+    st.lockedKey = '';
+    st.anchor = null;
+    st.dx = 0;
+    st.dy = 0;
+    clearFollowHold(st);
+  }
+  if (gen === st.gen && st.lockedGen === st.gen && st.anchor) {
+    const adopted = adoptFollow(st.points, st.anchor, incoming);
+    if (adopted.kept) st.points = adopted.points;
+  } else {
+    st.points = incoming;
+  }
+  tryPinTrace(rangeNum);
+  storeLockedTrace(st);
+  paintTrace(rangeNum);
+  paintShooterAim(rangeNum, phase, (st.points || []).length);
+}
+
+function traceSvgs(rangeNum) {
+  const list = [];
+  const seen = [];
+  function add(svg) {
+    if (!svg || seen.indexOf(svg) >= 0) return;
+    seen.push(svg);
+    list.push(svg);
+  }
+  document.querySelectorAll(
+    '.range-panel[data-range="' + rangeNum + '"] svg.target-svg-root, .analyse-panel[data-range="' + rangeNum + '"] svg.target-svg-root'
+  ).forEach(add);
+  if (window.SRDisplay && SRDisplay.display === 'shooter' && Number(SRDisplay.rangeNum) === Number(rangeNum)) {
+    const root = document.getElementById('shooter-plugin-view');
+    if (root) add(root.querySelector('svg.target-svg-root'));
+  }
+  return list;
+}
+
+function shotTraceKey(shot) {
+  if (!shot) return '';
+  const dec = Number(shot.decValue);
+  const decS = Number.isFinite(dec) ? dec.toFixed(1) : '';
+  return [shot.x, shot.y, decS, shot.at || '', shot.receivedAt || ''].join('|');
+}
+
+function snapshotTrace(st) {
+  return {
+    points: (st.points || []).map(function (p) { return { x: p.x, y: p.y }; }),
+    dx: st.dx,
+    dy: st.dy,
+    anchor: st.anchor ? { x: st.anchor.x, y: st.anchor.y } : null
+  };
+}
+
+function storeLockedTrace(st) {
+  if (!st || !st.lockedKey || st.lockedGen !== st.gen) return;
+  st.archive[st.lockedKey] = snapshotTrace(st);
+}
+
+function emptyTraceModel() {
+  return { points: [], dx: 0, dy: 0, anchor: null, locked: false };
+}
+
+function modelFromSaved(saved) {
+  return {
+    points: saved.points,
+    dx: saved.dx,
+    dy: saved.dy,
+    anchor: saved.anchor,
+    locked: true
+  };
+}
+
+function archiveForShot(rangeNum, shot) {
+  const st = traceByRange[rangeNum];
+  if (!st || !shot) return null;
+  return st.archive[shotTraceKey(shot)] || null;
+}
+
+function traceHost(svg) {
+  return svg && svg.closest('.analyse-panel, .range-panel, .classic-range-view');
+}
+
+function traceModelForHost(rangeNum, host) {
+  const st = traceByRange[rangeNum];
+  const data = (host && host._paintedRange) || liveRangeData(rangeNum);
+  const focusIdx = focusedShotIndex(rangeNum, data, host);
+  if (focusIdx >= 0) {
+    const shots = shotsForDisplay(data, displayOpts(host, data));
+    const saved = archiveForShot(rangeNum, shots[focusIdx]);
+    return saved ? modelFromSaved(saved) : emptyTraceModel();
+  }
+  if (host && (isFrozenSessionView(host) || isFrozenSessionData(data))) {
+    const shots = shotsForDisplay(data, displayOpts(host, data));
+    const saved = archiveForShot(rangeNum, shots[shots.length - 1]);
+    return saved ? modelFromSaved(saved) : emptyTraceModel();
+  }
+  if (st && st.points.length) {
+    const locked = st.lockedGen === st.gen;
+    return {
+      points: st.points,
+      dx: locked ? st.dx : 0,
+      dy: locked ? st.dy : 0,
+      anchor: locked ? st.anchor : null,
+      locked: locked
+    };
+  }
+  // After refresh the live buffer is empty — show the last shot's stored Zielweg.
+  const shots = shotsForDisplay(data, displayOpts(host, data));
+  if (shots.length) {
+    const saved = archiveForShot(rangeNum, shots[shots.length - 1]);
+    if (saved) return modelFromSaved(saved);
+  }
+  return emptyTraceModel();
+}
+
+function traceRadius(points, dx, dy) {
+  let maxR = 0;
+  for (let i = 0; i < points.length; i++) {
+    const r = Math.hypot(points[i].x + dx, points[i].y + dy);
+    if (r > maxR) maxR = r;
+  }
+  return maxR;
+}
+
+function windowForTrace(rangeNum, maxR) {
+  const ts = getTargetScale(rangeNum);
+  const half = Math.min(ts.svgSize / 2, Math.max(ts.ring8RadiusMm, maxR + 6));
+  return clampZoomWindow(
+    rangeNum,
+    ts.centerX - half, ts.centerX + half,
+    ts.centerY - half, ts.centerY + half
+  );
+}
+
+function copyZoom(box) {
+  if (!box) return null;
+  return { x: box.x, y: box.y, w: box.w, h: box.h };
+}
+
+function fitViewToTrace(rangeNum, svg, model) {
+  const st = traceByRange[rangeNum];
+  if (!svg || !model) return;
+  const key = (svg.dataset && svg.dataset.viewKey) || ('r:' + rangeNum);
+  const hover = focusedShotIndex(rangeNum, null, null) >= 0;
+  const win = windowForTrace(rangeNum, traceRadius(model.points, model.dx, model.dy));
+  if (hover) {
+    if (st) {
+      if (!st.savedZoom) st.savedZoom = {};
+      if (!st.savedZoom[key]) {
+        st.savedZoom[key] = {
+          box: copyZoom(zoomStateByRange[key]),
+          user: !!userZoomedByRange[key]
+        };
+      }
+    }
+    const hold = st && st.savedZoom && st.savedZoom[key] && st.savedZoom[key].box;
+    if (!model.points.length && hold) {
+      applyViewBox(svg, hold, rangeNum);
+      return;
+    }
+    if (hold && hold.w > win.w + 0.5) {
+      applyViewBox(svg, hold, rangeNum);
+    } else {
+      applyViewBox(svg, win, rangeNum);
+    }
+    return;
+  }
+  const kept = st && st.savedZoom && st.savedZoom[key];
+  if (kept) {
+    if (kept.box) zoomStateByRange[key] = kept.box;
+    userZoomedByRange[key] = !!kept.user;
+    delete st.savedZoom[key];
+    if (kept.box) applyViewBox(svg, kept.box, rangeNum);
+  }
+  if (userZoomedByRange[key]) return;
+  const cur = zoomStateByRange[key];
+  if (cur && cur.w > win.w + 0.5) return;
+  if (!model.points.length) return;
+  zoomStateByRange[key] = win;
+  applyViewBox(svg, win, rangeNum);
+}
+
+function paintTrace(rangeNum) {
+  const svgs = traceSvgs(rangeNum);
+  if (!svgs.length) return;
+  const ts = getTargetScale(rangeNum);
+  svgs.forEach(function (svg) {
+    const model = traceModelForHost(rangeNum, traceHost(svg));
+    let raw = model.points || [];
+    const dx = model.dx || 0;
+    const dy = model.dy || 0;
+    if (model.locked) raw = insertTraceAnchor(raw, model.anchor);
+    const coords = [];
+    for (let i = 0; i < raw.length; i++) {
+      coords.push((ts.centerX + raw[i].x + dx).toFixed(3) + ',' + (ts.centerY - (raw[i].y + dy)).toFixed(3));
+    }
+    const pointsAttr = coords.join(' ');
+    let g = svg.querySelector('.target-trace');
+    const shots = svg.querySelector('.target-shots');
+    if (!g) {
+      g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', 'target-trace');
+      g.setAttribute('pointer-events', 'none');
+      if (shots) svg.insertBefore(g, shots);
+      else svg.appendChild(g);
+    } else if (shots && g.nextSibling !== shots) {
+      svg.insertBefore(g, shots);
+    }
+    g.textContent = '';
+    if (pointsAttr) {
+    const halo = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+    [halo, line].forEach(function (el) {
+      el.setAttribute('points', pointsAttr);
+      el.setAttribute('fill', 'none');
+      el.setAttribute('stroke-linejoin', 'round');
+      el.setAttribute('stroke-linecap', 'round');
+    });
+    halo.setAttribute('stroke', '#f4f7f8');
+    halo.setAttribute('stroke-width', '0.55');
+    line.setAttribute('stroke', '#147a3d');
+    line.setAttribute('stroke-width', '0.28');
+    line.setAttribute('class', 'target-trace-line');
+    g.appendChild(halo);
+    g.appendChild(line);
+    const end = raw[raw.length - 1];
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('class', 'target-trace-dot');
+    dot.setAttribute('cx', (ts.centerX + end.x + dx).toFixed(3));
+    dot.setAttribute('cy', (ts.centerY - (end.y + dy)).toFixed(3));
+    dot.setAttribute('r', '0.55');
+    dot.setAttribute('fill', '#147a3d');
+    dot.setAttribute('stroke', '#f4f7f8');
+    dot.setAttribute('stroke-width', '0.15');
+    g.appendChild(dot);
+    }
+    fitViewToTrace(rangeNum, svg, model);
+  });
 }
 
 window.SRCore = {
@@ -2779,6 +3483,7 @@ window.SRCore = {
   syncRangePanel,
   renderClassicRangeView,
   renderTarget,
+  renderTrace,
   renderFooter,
   fillRangeHeader,
   formatRangeHeader,

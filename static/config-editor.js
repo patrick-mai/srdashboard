@@ -386,7 +386,7 @@
       '</header>' +
       '<div class="config-grid">' +
       '<label class="config-field">UDP-Port<input type="number" id="g-udpPort" value="' + esc(c.udpPort) + '"></label>' +
-      '<label class="config-field">UDP-Weiterleitung<input type="text" id="g-udpForward" placeholder="127.0.0.1:30170 oder 192.168.1.10:30169" value="' +
+      '<label class="config-field">UDP-Weiterleitung<input type="text" id="g-udpForward" placeholder="127.0.0.1:5001 oder 192.168.1.10:5000" value="' +
         esc(c.udpForward || '') + '"></label>' +
       '<label class="config-field">ODBC-Name<input type="text" id="g-odbcName" value="' + esc(c.odbcName) + '"></label>' +
       '<label class="config-field">Bahnen<input type="number" id="g-ranges" min="1" value="' + esc(c.ranges) + '"></label>' +
@@ -412,6 +412,7 @@
   }
 
   function renderRecoverySection() {
+    const wkPrev = globalData && globalData.wettkampfPreviousAvailable;
     return '<section class="config-section">' +
       '<header class="config-section-head">' +
       '<h3>Wiederherstellung</h3>' +
@@ -420,6 +421,15 @@
       'Zufallsereignisse (z. B. Reifenplatzer) stehen nicht im Log und lassen sich nicht originalgetreu wiederholen. ' +
       'Danach <a href="/">Live-Ansicht</a> öffnen.</p>' +
       '</header>' +
+      '<fieldset class="config-fieldset"><legend>Wettkampf / Würfel</legend>' +
+      '<p class="config-hint">Vor jedem Start sichert das Dashboard die letzte Sitzung nach <code>wettkampf.prev.xml</code> ' +
+      '(Schützen, Mannschaften, WPS-Würfel). Nach einem Neustart hier wieder laden.</p>' +
+      '<div class="config-actions">' +
+      '<button type="button" class="btn btn-primary" id="recovery-wettkampf"' +
+      (wkPrev ? '' : ' disabled') + '>Würfel/Wettkampf laden</button>' +
+      '<span id="recovery-wettkampf-status" class="config-editor-status">' +
+      (wkPrev ? 'Backup vorhanden.' : 'Kein Backup gefunden.') + '</span>' +
+      '</div></fieldset>' +
       '<label class="config-check config-field-full"><input type="checkbox" id="recovery-clear-ranges" checked> ' +
       '<span>Bahnen vor dem Nachspielen leeren</span></label>' +
       '<label class="config-field config-field-full">Log einfügen' +
@@ -504,6 +514,8 @@
     if (savePlugin) savePlugin.onclick = savePluginConfig;
     const replayBtn = panel.querySelector('#recovery-replay');
     if (replayBtn) replayBtn.onclick = replayRecoveryLog;
+    const wkBtn = panel.querySelector('#recovery-wettkampf');
+    if (wkBtn) wkBtn.onclick = restoreWettkampfBackup;
     const clearBtn = panel.querySelector('#recovery-clear-text');
     if (clearBtn) {
       clearBtn.onclick = function () {
@@ -533,6 +545,14 @@
   async function loadGlobal() {
     const res = await fetch('/api/config');
     if (res.ok) globalData = await res.json();
+    else globalData = globalData || {};
+    try {
+      const wk = await fetch('/api/wettkampf');
+      if (wk.ok) {
+        const view = await wk.json();
+        globalData.wettkampfPreviousAvailable = !!(view && view.previousAvailable);
+      }
+    } catch (e) { /* public/offline */ }
   }
 
   async function loadPlugin(id) {
@@ -558,13 +578,38 @@
       return;
     }
     const result = await res.json();
+    const prevFlag = globalData && globalData.wettkampfPreviousAvailable;
     globalData = body;
+    globalData.wettkampfPreviousAvailable = !!prevFlag;
     if (result.restartRequired) {
       setStatus(status, 'Gespeichert. Neustart nötig für: ' + (result.restartFields || []).join(', '), true);
     } else {
       setStatus(status, 'Gespeichert.', false);
       if (window.SRCore && window.SRCore.fetchConfig) await window.SRCore.fetchConfig();
     }
+  }
+
+  async function restoreWettkampfBackup() {
+    const status = panel.querySelector('#recovery-wettkampf-status');
+    setStatus(status, 'Lade Backup…', false);
+    const res = await controlFetch('/api/wettkampf', {
+      method: 'PUT',
+      body: JSON.stringify({ action: 'restore' })
+    });
+    if (!res.ok) {
+      setStatus(status, 'Fehler: ' + (await res.text()), true);
+      return;
+    }
+    const view = await res.json();
+    const n = view && view.roster ? view.roster.length : 0;
+    const withDice = (view && view.roster ? view.roster : []).filter(function (r) {
+      return r && r.wpsDiceSum > 0;
+    }).length;
+    setStatus(status,
+      n + ' Schütze' + (n === 1 ? '' : 'n') + ' geladen' +
+      (withDice ? ' (' + withDice + ' mit Würfeln)' : '') + '.',
+      false);
+    if (globalData) globalData.wettkampfPreviousAvailable = !!(view && view.previousAvailable);
   }
 
   async function replayRecoveryLog() {

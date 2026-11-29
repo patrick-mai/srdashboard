@@ -187,3 +187,40 @@ func TestCompactPathServesIndexOnAdminAndPublic(t *testing.T) {
 		t.Fatal("public GET /compact did not serve index")
 	}
 }
+
+func TestWpsPathServesIndexOnAdminAndPublic(t *testing.T) {
+	h := portTestHandlers(t)
+	index := []byte("<!doctype html><title>wps-index</title>")
+	opt := StaticOptions{
+		AllowConfig: true,
+		ReadIndex: func() ([]byte, error) {
+			return index, nil
+		},
+	}
+
+	admin := http.NewServeMux()
+	RegisterAdminRoutes(admin, h, h.Hub, opt)
+	for _, path := range []string{"/wps", "/wps/"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		rec := httptest.NewRecorder()
+		admin.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("admin GET %s: %d", path, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "wps-index") {
+			t.Fatalf("admin GET %s did not serve index", path)
+		}
+	}
+
+	pub := http.NewServeMux()
+	RegisterPublicRoutes(pub, h, h.Hub, StaticOptions{ReadIndex: opt.ReadIndex})
+	req := httptest.NewRequest(http.MethodGet, "/wps", nil)
+	rec := httptest.NewRecorder()
+	pub.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("public GET /wps: %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "wps-index") {
+		t.Fatal("public GET /wps did not serve index")
+	}
+}

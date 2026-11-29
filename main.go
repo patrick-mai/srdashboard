@@ -190,6 +190,9 @@ func main() {
 		}
 	case sig := <-stop:
 		log.Printf("received %s, shutting down", sig)
+		if err := wkStore.Flush(); err != nil {
+			log.Printf("wettkampf flush: %v", err)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if err := adminServer.Shutdown(ctx); err != nil {

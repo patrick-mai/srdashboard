@@ -46,10 +46,14 @@
       '<div class="shooter-top">' +
       '<div><div class="shooter-range-label">Range ' + rangeNum + '</div>' +
       '<div class="shooter-phase shooter-name"></div></div>' +
-      '<div style="text-align:right">' +
+      '<div class="shooter-top-side">' +
+      '<div class="shooter-top-meta">' +
       '<div class="shooter-plugin-label" id="shooter-plugin-label"></div>' +
       '<div class="shooter-phase" id="shooter-phase-label"></div>' +
+      '</div>' +
+      '<a class="shooter-apk" href="/stand.apk">Stand-App laden</a>' +
       '</div></div>' +
+      '<div class="shooter-aim" id="shooter-aim" hidden></div>' +
       '<div class="shooter-plugin-wrap"><div id="shooter-plugin-view"></div></div>' +
       '</div>';
   }
@@ -145,6 +149,9 @@
         if (msg.type === 'plugin_session' && msg.session) {
           pluginSession = msg.session;
           await renderShooter();
+        }
+        if (msg.type === 'trace' && msg.range && core && typeof core.renderTrace === 'function') {
+          if (Number(msg.range) === Number(rangeNum)) core.renderTrace(rangeNum, msg);
         }
         if (msg.type === 'live' && msg.range) {
           lastLive = msg.range;

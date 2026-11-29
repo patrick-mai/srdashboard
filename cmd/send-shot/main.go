@@ -27,7 +27,7 @@ import (
 
 func main() {
 	host := flag.String("host", "127.0.0.1", "Viewer UDP host")
-	port := flag.Int("port", 30169, "Viewer UDP port")
+	port := flag.Int("port", 5000, "Viewer UDP port")
 	rangeNum := flag.Int("range", 0, "Single range number (1..N)")
 	rangesFlag := flag.String("ranges", "", "Comma-separated ranges (e.g. 1,2,3); overrides -range")
 	dec := flag.Float64("dec", 9.0, "Shot DecValue (ring score)")

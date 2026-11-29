@@ -225,7 +225,7 @@ You need a Windows PC on the same network as OpticScore (hall PC or a dedicated 
 2. Double-click `srdashboard.exe`.
   If Windows Firewall asks, allow it on the **private** range network.
 3. Open a browser on the display PC: **[http://localhost:8080](http://localhost:8080)**
-4. In **DISAG OpticScore**, enable **JSON Live** and send it to this PC on UDP port **30169** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
+4. In **DISAG OpticScore**, enable **JSON Live** and send it to this PC on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
 5. Tablets / extra screens on the LAN:
   - Hall grid: `http://<pc-ip>:8080`
   - Compact hall (no target disc): `http://<pc-ip>:8080/compact`
@@ -361,14 +361,14 @@ A config path as the first argument. Keep `WorkingDirectory=/opt/srdashboard`, b
 ExecStart=/opt/srdashboard/srdashboard /opt/srdashboard/config.xml
 ```
 
-5. In **DISAG OpticScore**, enable **JSON Live** and send it to the Pi's address on UDP port **30169** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
+5. In **DISAG OpticScore**, enable **JSON Live** and send it to the Pi's address on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
 6. Tablets and extra screens use the same URLs as on Windows: Master Display `http://<pi-ip>:8080`, compact `/compact`, stand `/1`, settings `/config`. Admin and public ports are the same `config.xml` settings as in the Windows section.
 
 Raspberry Pi OS does not filter inbound traffic. If `ufw` is on:
 
 ```bash
 sudo ufw allow 8080/tcp
-sudo ufw allow 30169/udp
+sudo ufw allow 5000/udp
 ```
 
 ### Master Display on the Pi
@@ -424,7 +424,7 @@ sudo systemctl start srdashboard
 ### Prerequisites
 
 - Go 1.24+ ([go.dev/dl](https://go.dev/dl/))
-- OpticScore JSON Live on UDP **30169** (or synthetic shots via `go run ./cmd/send-shot`)
+- OpticScore JSON Live on UDP **5000** (or synthetic shots via `go run ./cmd/send-shot`)
 
 
 

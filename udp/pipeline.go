@@ -44,6 +44,9 @@ func (p *Pipeline) ingest(data []byte, verbose bool) int {
 		}
 		return 0
 	}
+	if stop, n := p.ingestSide(msg, data, verbose); stop {
+		return n
+	}
 	if msg.MessageType != "Event" || msg.MessageVerb != "Shot" {
 		if verbose {
 			log.Printf("UDP: ignored message MessageType=%q MessageVerb=%q (expected Event/Shot)", msg.MessageType, msg.MessageVerb)

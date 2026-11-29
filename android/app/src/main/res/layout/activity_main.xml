@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#1A1A1A"
+        android:ellipsize="end"
+        android:maxLines="3"
+        android:padding="10dp"
+        android:text="Sensor wird gesucht"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/assumed"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#3A2A00"
+        android:padding="8dp"
+        android:textColor="#FFD56A"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/settings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#111111"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/base"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Dashboard, z.B. http://192.168.0.101:8080"
+            android:importantForAutofill="no"
+            android:inputType="textUri"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#88FFFFFF" />
+
+        <EditText
+            android:id="@+id/stand"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Stand"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#88FFFFFF" />
+
+        <EditText
+            android:id="@+id/udpHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="UDP-Ziel, leer = Broadcast"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#88FFFFFF" />
+
+        <EditText
+            android:id="@+id/udp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="UDP-Port, Standard 5000"
+            android:importantForAutofill="no"
+            android:inputType="number"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#88FFFFFF" />
+
+        <Button
+            android:id="@+id/save"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Übernehmen" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/logToggle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="#222222"
+            android:text="Log ausblenden"
+            android:textAllCaps="false"
+            android:textColor="#DDDDDD"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/logQr"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="#222222"
+            android:text="Log als QR"
+            android:textAllCaps="false"
+            android:textColor="#DDDDDD"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/logSend"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="#222222"
+            android:text="Log senden"
+            android:textAllCaps="false"
+            android:textColor="#DDDDDD"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/logPanel"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="#0C0C0C"
+        android:minHeight="140dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/logPath"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingLeft="8dp"
+            android:paddingTop="6dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="4dp"
+            android:text="Logdatei:"
+            android:textColor="#8EC8FF"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <ScrollView
+            android:id="@+id/logScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true"
+            android:scrollbars="vertical">
+
+            <TextView
+                android:id="@+id/log"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:padding="8dp"
+                android:text="Noch keine Meldung."
+                android:textColor="#D6D6D6"
+                android:textSize="13sp" />
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/qrBlock"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/qrHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#FFD56A"
+                android:textSize="13sp" />
+
+            <ImageView
+                android:id="@+id/qrImage"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:contentDescription="Log als QR"
+                android:scaleType="fitCenter" />
+
+            <TextView
+                android:id="@+id/qrSlice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:paddingTop="4dp"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
+
+            <Button
+                android:id="@+id/qrNext"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:text="nächster"
+                android:textAllCaps="false" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <WebView
+            android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <TextView
+            android:id="@+id/webError"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#1A0000"
+            android:gravity="center"
+            android:padding="24dp"
+            android:textColor="#FFD0C8"
+            android:textSize="18sp"
+            android:visibility="gone" />
+    </FrameLayout>
+</LinearLayout>

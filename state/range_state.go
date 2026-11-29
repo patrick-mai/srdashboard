@@ -10,6 +10,12 @@ import (
 	"time"
 )
 
+// AimPoint is one aim-trace sample in millimetres (target centre = 0,0).
+type AimPoint struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+
 // Shot represents a single shot on the target
 type Shot struct {
 	X           int       `json:"x"`
@@ -23,6 +29,8 @@ type Shot struct {
 	ReceivedAt  time.Time `json:"receivedAt,omitempty"` // Server time when UDP packet was handled
 	DiscType    string    `json:"discType,omitempty"`
 	DiscTypeRaw string    `json:"discTypeRaw,omitempty"`
+	// AimTrace is the sensor path for this shot (aim + follow-through). Survives browser refresh.
+	AimTrace []AimPoint `json:"aimTrace,omitempty"`
 }
 
 // RangeState holds the live state for one shooting range
@@ -58,6 +66,12 @@ type RangeState struct {
 	StartedAt time.Time `json:"startedAt,omitempty"`
 	// ResultID is stable for one start (live and later archive). Empty until the first shot.
 	ResultID string `json:"resultId,omitempty"`
+
+	// Live aim buffer (not exported on the range snapshot — only attached to shots).
+	liveTraceGen int
+	liveTrace    []AimPoint
+	followOpen   bool // last shot still receives same-gen follow-through
+	followGen    int
 }
 
 // LiveState holds state for all ranges. Safe for concurrent use: UDP applies shots under mu, HTTP reads via Snapshot().
@@ -109,6 +123,27 @@ func emptyRangeState(rangeNum int) *RangeState {
 	}
 }
 
+// copyAimTrace returns a defensive copy of an aim path.
+func copyAimTrace(in []AimPoint) []AimPoint {
+	if len(in) == 0 {
+		return nil
+	}
+	return append([]AimPoint(nil), in...)
+}
+
+// copyShots deep-copies shots including aim traces.
+func copyShots(in []Shot) []Shot {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]Shot, len(in))
+	for i := range in {
+		out[i] = in[i]
+		out[i].AimTrace = copyAimTrace(in[i].AimTrace)
+	}
+	return out
+}
+
 // copySeriesShots deep-copies completed series shot lists.
 func copySeriesShots(in [][]Shot) [][]Shot {
 	if len(in) == 0 {
@@ -116,14 +151,14 @@ func copySeriesShots(in [][]Shot) [][]Shot {
 	}
 	out := make([][]Shot, len(in))
 	for i := range in {
-		out[i] = append([]Shot(nil), in[i]...)
+		out[i] = copyShots(in[i])
 	}
 	return out
 }
 
 // appendSeriesCapped appends a completed series, dropping the oldest past max.
 func appendSeriesCapped(s [][]Shot, series []Shot, max int) [][]Shot {
-	s = append(s, append([]Shot(nil), series...))
+	s = append(s, copyShots(series))
 	if len(s) > max {
 		s = append([][]Shot(nil), s[len(s)-max:]...)
 	}
@@ -186,7 +221,7 @@ func (ls *LiveState) ReplaceRange(snap RangeSnapshot) bool {
 		Discipline:       snap.Discipline,
 		DiscType:         snap.DiscType,
 		IsWarmup:         snap.IsWarmup,
-		Shots:            append([]Shot(nil), snap.Shots...),
+		Shots:            copyShots(snap.Shots),
 		ShotNumber:       snap.ShotNumber,
 		CurrentValue:     snap.CurrentValue,
 		CurrentTeiler:    snap.CurrentTeiler,
@@ -197,7 +232,7 @@ func (ls *LiveState) ReplaceRange(snap RangeSnapshot) bool {
 		SeriesSumsInt:    append([]int(nil), snap.SeriesSumsInt...),
 		SeriesSums:       append([]float64(nil), snap.SeriesSums...),
 		SeriesShots:      copySeriesShots(snap.SeriesShots),
-		WarmupShots:      append([]Shot(nil), snap.WarmupShots...),
+		WarmupShots:      copyShots(snap.WarmupShots),
 		Last10Values:     append([]float64(nil), snap.Last10Values...),
 		TotalShotsToFire: snap.TotalShotsToFire,
 		StartedAt:        snap.StartedAt,
@@ -292,6 +327,10 @@ func resetRangeFooter(rs *RangeState) {
 	rs.BestTeiler = 0
 	rs.BestTeilerShot = 0
 	rs.TotalShotsToFire = 0
+	rs.followOpen = false
+	rs.followGen = 0
+	rs.liveTraceGen = 0
+	rs.liveTrace = nil
 }
 
 // ParseTotalShotsFromMenuItem extracts the planned program length from an
@@ -483,6 +522,7 @@ func (ls *LiveState) ApplyShotAt(rng int, sp *ShotPayload, at, receivedAt time.T
 		IsHot:      sp.IsHot,
 		At:         at,
 		ReceivedAt: receivedAt,
+		AimTrace:   copyAimTrace(rs.liveTrace),
 	}
 
 	enteringWarmup := !rs.IsWarmup && sp.IsWarmup
@@ -601,7 +641,56 @@ func (ls *LiveState) ApplyShotAt(rng int, sp *ShotPayload, at, receivedAt time.T
 
 	// Last 10 values
 	rs.Last10Values = appendCapped(rs.Last10Values, sp.DecValue, 10)
+
+	// Same-gen sensor packets after this Messrahmen shot are follow-through.
+	rs.followOpen = true
+	rs.followGen = rs.liveTraceGen
 	return true
+}
+
+// ApplyTrace stores the live aim buffer and, after a Messrahmen shot, keeps
+// updating that shot's AimTrace until the next aim generation starts.
+func (ls *LiveState) ApplyTrace(rng, gen int, pts []AimPoint) bool {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	rs, ok := ls.Ranges[rng]
+	if !ok {
+		return false
+	}
+	if gen != rs.liveTraceGen {
+		rs.followOpen = false
+		rs.liveTraceGen = gen
+	}
+	rs.liveTrace = copyAimTrace(pts)
+	if !rs.followOpen || gen != rs.followGen || len(rs.Shots) == 0 {
+		return true
+	}
+	trace := copyAimTrace(pts)
+	rs.Shots[len(rs.Shots)-1].AimTrace = trace
+	if len(rs.WarmupShots) > 0 && rs.IsWarmup {
+		rs.WarmupShots[len(rs.WarmupShots)-1].AimTrace = copyAimTrace(trace)
+	}
+	syncLastSeriesAimTrace(rs, trace)
+	return true
+}
+
+// syncLastSeriesAimTrace patches the completed-series copy when follow-through
+// continues after the 10th shot of a series was snapshotted.
+func syncLastSeriesAimTrace(rs *RangeState, trace []AimPoint) {
+	if rs == nil || len(rs.SeriesShots) == 0 || len(rs.Shots) == 0 {
+		return
+	}
+	series := rs.SeriesShots[len(rs.SeriesShots)-1]
+	if len(series) == 0 {
+		return
+	}
+	lastLive := rs.Shots[len(rs.Shots)-1]
+	lastSeries := &rs.SeriesShots[len(rs.SeriesShots)-1][len(series)-1]
+	if lastSeries.X != lastLive.X || lastSeries.Y != lastLive.Y ||
+		lastSeries.DecValue != lastLive.DecValue || !lastSeries.ReceivedAt.Equal(lastLive.ReceivedAt) {
+		return
+	}
+	lastSeries.AimTrace = copyAimTrace(trace)
 }
 
 // appendCapped appends v, dropping the oldest entries past max.
@@ -732,7 +821,7 @@ func snapshotFromRange(rs *RangeState) RangeSnapshot {
 		Discipline:       rs.Discipline,
 		DiscType:         rs.DiscType,
 		IsWarmup:         rs.IsWarmup,
-		Shots:            append([]Shot(nil), rs.Shots...),
+		Shots:            copyShots(rs.Shots),
 		ShotNumber:       rs.ShotNumber,
 		CurrentValue:     rs.CurrentValue,
 		CurrentTeiler:    rs.CurrentTeiler,
@@ -745,7 +834,7 @@ func snapshotFromRange(rs *RangeState) RangeSnapshot {
 		SeriesSumsInt:    append([]int(nil), rs.SeriesSumsInt...),
 		SeriesSums:       append([]float64(nil), rs.SeriesSums...),
 		SeriesShots:      copySeriesShots(rs.SeriesShots),
-		WarmupShots:      append([]Shot(nil), rs.WarmupShots...),
+		WarmupShots:      copyShots(rs.WarmupShots),
 		Last10Values:     append([]float64(nil), rs.Last10Values...),
 		TotalShotsToFire: rs.TotalShotsToFire,
 		StartedAt:        snapshotStartedAt(rs),

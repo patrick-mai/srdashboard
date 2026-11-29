@@ -19,13 +19,13 @@ import (
 
 func main() {
 	logPath := flag.String("log", "", "Path to OUT-JSONInterface.log.txt (required)")
-	port := flag.Int("port", 30169, "UDP port of the viewer")
+	port := flag.Int("port", 5000, "UDP port of the viewer")
 	interval := flag.Duration("interval", 300*time.Millisecond, "Delay between shots (e.g. 300ms)")
 	encoding := flag.String("encoding", "cp1252", "Log file encoding: cp1252 (Windows, default) or utf8")
 	flag.Parse()
 
 	if *logPath == "" {
-		log.Fatal("usage: go run . -log <path-to-log> [-port 30169] [-interval 300ms] [-encoding cp1252|utf8]")
+		log.Fatal("usage: go run . -log <path-to-log> [-port 5000] [-interval 300ms] [-encoding cp1252|utf8]")
 	}
 
 	f, err := os.Open(*logPath)

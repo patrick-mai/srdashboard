@@ -1,0 +1,319 @@
+/* Weihnachtspreisschiessen — festive but calm results desk */
+
+/* style.css locks html/body to overflow:hidden for the hall — unlock for /wps */
+html:has(body.wps-display),
+body.wps-display {
+  --wps-bg0: #0f1a17;
+  --wps-bg1: #1a2c24;
+  --wps-panel: rgba(20, 34, 29, 0.92);
+  --wps-line: rgba(212, 175, 106, 0.28);
+  --wps-gold: #d4af6a;
+  --wps-cream: #f3ebe0;
+  --wps-muted: #b7c4bc;
+  --wps-accent: #8f2d2d;
+  height: auto !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+body.wps-display {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--wps-cream);
+  background:
+    radial-gradient(1200px 500px at 15% -10%, rgba(143, 45, 45, 0.22), transparent 55%),
+    radial-gradient(900px 420px at 90% 0%, rgba(212, 175, 106, 0.14), transparent 50%),
+    linear-gradient(165deg, var(--wps-bg0), var(--wps-bg1) 55%, #132018);
+  font-family: "Segoe UI Semibold", "Bahnschrift", "Segoe UI", sans-serif;
+}
+
+body.wps-display #master-chrome,
+body.wps-display #shooter-app,
+body.wps-display #config-app {
+  display: none !important;
+}
+
+body.wps-display #wps-app {
+  position: relative;
+  display: block;
+  min-height: 100vh;
+  overflow: visible;
+}
+
+.wps-snow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.wps-flake {
+  position: absolute;
+  top: -8%;
+  width: var(--wps-size, 0.7em);
+  height: var(--wps-size, 0.7em);
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff, rgba(255, 255, 255, 0.55));
+  opacity: 0.55;
+  filter: blur(0.2px);
+  animation: wps-fall var(--wps-dur, 14s) linear var(--wps-delay, 0s) infinite;
+}
+
+body.wps-snow-off .wps-snow {
+  display: none;
+}
+
+@keyframes wps-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  8% { opacity: 0.55; }
+  100% {
+    transform: translate3d(var(--wps-drift, 12px), 110vh, 0);
+    opacity: 0.15;
+  }
+}
+
+.wps-page {
+  position: relative;
+  z-index: 2;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.25rem 1.25rem 3rem;
+}
+
+.wps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--wps-line);
+}
+
+.wps-brand {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.wps-back {
+  color: var(--wps-gold);
+  text-decoration: none;
+  font-weight: 600;
+  margin-top: 0.35rem;
+}
+
+.wps-back:hover {
+  text-decoration: underline;
+}
+
+.wps-head h1 {
+  margin: 0;
+  font-size: clamp(1.45rem, 2.4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--wps-cream);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+
+.wps-sub {
+  margin: 0.2rem 0 0;
+  color: var(--wps-muted);
+  font-size: 0.95rem;
+}
+
+.wps-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.wps-rank-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.85rem;
+}
+
+.wps-rank-tab {
+  appearance: none;
+  border: 1px solid var(--wps-line);
+  background: rgba(8, 16, 13, 0.65);
+  color: var(--wps-cream);
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wps-rank-tab:hover {
+  border-color: rgba(212, 175, 106, 0.55);
+}
+
+.wps-rank-tab.is-active {
+  background: rgba(212, 175, 106, 0.18);
+  border-color: var(--wps-gold);
+  color: var(--wps-gold);
+}
+
+.wps-rank-tab .wps-tab-count {
+  margin-left: 0.35rem;
+  opacity: 0.75;
+  font-weight: 500;
+  font-size: 0.85em;
+}
+
+.wps-cat {
+  min-width: 9rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--wps-line);
+  border-radius: 4px;
+  background: rgba(8, 16, 13, 0.75);
+  color: var(--wps-cream);
+}
+
+.wps-status {
+  margin: 0 0 0.85rem;
+  color: var(--wps-muted);
+  font-size: 0.9rem;
+}
+
+.wps-table-wrap {
+  background: var(--wps-panel);
+  border: 1px solid var(--wps-line);
+  border-radius: 10px;
+  overflow-x: auto;
+  overflow-y: visible;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+}
+
+.wps-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 920px;
+}
+
+.wps-table th,
+.wps-table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.wps-table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--wps-gold);
+  background: rgba(0, 0, 0, 0.35);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.wps-rank {
+  font-weight: 700;
+  color: var(--wps-gold);
+  width: 3.2rem;
+}
+
+.wps-name {
+  min-width: 10rem;
+}
+
+.wps-name strong {
+  display: block;
+}
+
+.wps-club {
+  display: block;
+  color: var(--wps-muted);
+  font-size: 0.85rem;
+  margin-top: 0.15rem;
+}
+
+.wps-shots {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.wps-shot {
+  display: inline-flex;
+  min-width: 2.2rem;
+  justify-content: center;
+  padding: 0.2rem 0.3rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.05);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+
+.wps-dice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.wps-dice-round {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.wps-die {
+  width: 1.85rem;
+  height: 1.85rem;
+  text-align: center;
+  border: 1px solid var(--wps-line);
+  border-radius: 4px;
+  background: rgba(8, 16, 13, 0.8);
+  color: var(--wps-cream);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.wps-die:focus {
+  outline: 2px solid var(--wps-gold);
+  outline-offset: 1px;
+}
+
+.wps-die.is-ro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.wps-num,
+.wps-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.wps-total {
+  color: var(--wps-gold);
+  font-size: 1.15rem;
+}
+
+.wps-empty {
+  margin: 0;
+  padding: 1.5rem;
+  color: var(--wps-muted);
+}
+
+@media (max-width: 720px) {
+  .wps-page {
+    padding: 0.85rem 0.85rem 2rem;
+  }
+  .wps-head {
+    align-items: flex-start;
+  }
+}

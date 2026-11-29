@@ -10,6 +10,19 @@ import (
 	"srdashboard/state"
 )
 
+func TestListenerBindsIPv4Wildcard(t *testing.T) {
+	st := state.NewLiveState(1)
+	l, err := NewListener(0, st, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Stop()
+	ua, ok := l.LocalAddr().(*net.UDPAddr)
+	if !ok || ua.IP == nil || ua.IP.To4() == nil || !ua.IP.IsUnspecified() {
+		t.Fatalf("want 0.0.0.0, got %v", l.LocalAddr())
+	}
+}
+
 func TestHandlePacketShotDateTime(t *testing.T) {
 	st := state.NewLiveState(1)
 	var got state.Shot
@@ -88,7 +101,8 @@ func TestForwardSendsRawBeforeFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SendRawPacket(src.LocalAddr().String(), data); err != nil {
+	la := src.LocalAddr().(*net.UDPAddr)
+	if err := SendRawPacket(net.JoinHostPort("127.0.0.1", fmt.Sprintf("%d", la.Port)), data); err != nil {
 		t.Fatal(err)
 	}
 

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"srdashboard/state"
 	"srdashboard/wettkampf"
@@ -28,7 +29,17 @@ func (h *Handlers) ServeWettkampf(w http.ResponseWriter, r *http.Request) {
 		if !decodeJSONBody(w, r, &patch) {
 			return
 		}
-		view := h.Wettkampf.Apply(patch)
+		var view wettkampf.Snapshot
+		if strings.EqualFold(strings.TrimSpace(patch.Action), "restore") {
+			restored, err := h.Wettkampf.RestorePrevious()
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			view = restored
+		} else {
+			view = h.Wettkampf.Apply(patch)
+		}
 		h.BroadcastWettkampf()
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(view)
@@ -39,7 +50,11 @@ func (h *Handlers) ServeWettkampf(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) wettkampfView() wettkampf.Snapshot {
 	if h == nil || h.Wettkampf == nil {
-		return wettkampf.Snapshot{Teams: []wettkampf.TeamView{}, Roster: []wettkampf.RosterView{}}
+		return wettkampf.Snapshot{
+			Teams:      []wettkampf.TeamView{},
+			Roster:     []wettkampf.RosterView{},
+			WpsRanking: []wettkampf.WpsRankingEntry{},
+		}
 	}
 	return h.Wettkampf.View()
 }

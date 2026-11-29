@@ -75,6 +75,7 @@ func (h *Handlers) PluginGet(w http.ResponseWriter, r *http.Request) {
 
 var rangePath = regexp.MustCompile(`^/(\d+)/?$`)
 var compactPath = regexp.MustCompile(`^/compact/?$`)
+var wpsPath = regexp.MustCompile(`^/wps/?$`)
 
 // StaticOptions configures SPA + static file serving for a mux.
 type StaticOptions struct {
@@ -152,6 +153,7 @@ func methodGetOnly(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func registerStatic(mux *http.ServeMux, opt StaticOptions) {
+	mux.HandleFunc("/stand.apk", ServeStandAPK)
 	serveIndex := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache, must-revalidate")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -184,7 +186,7 @@ func registerStatic(mux *http.ServeMux, opt StaticOptions) {
 			serveIndex(w, r)
 			return
 		}
-		if rangePath.MatchString(path) || compactPath.MatchString(path) || path == "/" || path == "/index.html" {
+		if rangePath.MatchString(path) || compactPath.MatchString(path) || wpsPath.MatchString(path) || path == "/" || path == "/index.html" {
 			serveIndex(w, r)
 			return
 		}

@@ -307,6 +307,52 @@ func TestCompactHallIsADedicatedView(t *testing.T) {
 		"Compact packs Bahnen as a single score list, not a 3+2 disc grid with hidden targets")
 }
 
+func TestWpsRouteAndPluginContracts(t *testing.T) {
+	app := readRepoFile(t, "static", "app.js")
+	index := readRepoFile(t, "static", "index.html")
+	wpsJS := readRepoFile(t, "static", "wps.js")
+	wpsCSS := readRepoFile(t, "static", "wps.css")
+	plugin := readRepoFile(t, "plugins", "wps", "view.js")
+	theme := readRepoFile(t, "plugins", "wps", "theme.css")
+	master := readRepoFile(t, "static", "master.js")
+	core := readRepoFile(t, "static", "target-core.js")
+
+	mustContain(t, app, "/^\\/wps\\/?$/",
+		"pathname /wps must resolve as the WPS results desk")
+	mustContain(t, app, "qDisplay === 'wps'",
+		"?display=wps must resolve the WPS page")
+	mustContain(t, index, "id=\"wps-app\"",
+		"index must mount a dedicated WPS app root")
+	mustContain(t, index, "/wps.js",
+		"index must boot wps.js for the /wps display")
+	mustContain(t, wpsJS, "wpsDice",
+		"WPS desk must persist dice through /api/wettkampf")
+	mustContain(t, wpsJS, "data-die",
+		"WPS desk needs 1-6 dice inputs with auto-advance")
+	mustContain(t, wpsCSS, "wps-flake",
+		"WPS page must ship sporadic snowfall styling")
+	mustContain(t, plugin, "const PLUGIN_ID = 'wps'",
+		"WPS hall plugin must keep its own plugin id")
+	mustContain(t, plugin, "window.SRWPS",
+		"master/target-core paint WPS via SRWPS like Condensed via SRClassicRangeCondensed")
+	mustContain(t, theme, "wps-hall-snow",
+		"WPS hall theme must include snowfall chrome")
+	mustContain(t, theme, "body.wps-hall",
+		"WPS hall theme must style the master range view, not only /wps")
+	mustContain(t, theme, "wps-santa-flyby",
+		"WPS hall theme must animate occasional Santa flybys")
+	mustContain(t, plugin, "spawnSantaFlyby",
+		"WPS hall must occasionally send Santa across the range view")
+	mustContain(t, plugin, "wps-ornament",
+		"WPS hall snow must mix Christmas ornaments with flakes")
+	mustContain(t, master, "id === 'wps'",
+		"master must treat wps as an inline condensed-style hall plugin")
+	mustContain(t, master, "syncWpsHallChrome",
+		"master must keep WPS Christmas chrome on the range hall view")
+	mustContain(t, core, "window.SRWPS",
+		"target-core must paint WPS headers/wettkampf through SRWPS")
+}
+
 func TestFoxAndTannebaumCompactOmitScheibe(t *testing.T) {
 	fox := readRepoFile(t, "plugins", "fox-on-the-run", "view.js")
 	mustContain(t, fox, "fox-compact-layout",
@@ -337,8 +383,10 @@ func TestClassicCondensedHeaderSwitchDoesNotMixChrome(t *testing.T) {
 
 	mustContain(t, core, "function setHallPluginId",
 		"header paint must know which hall plugin is active, not only the crc-panel class")
-	mustContain(t, core, `hallPluginId === 'classic-range-condensed'`,
-		"Classic QR/chip/title chrome must not paint while Condensed is the hall plugin")
+	mustContain(t, core, "function isCondensedHallPlugin",
+		"Classic QR/chip/title chrome must not paint while Condensed or WPS is the hall plugin")
+	mustContain(t, core, "id === 'classic-range-condensed' || id === 'wps'",
+		"Condensed and WPS share the compact hall chrome path")
 	mustContain(t, core, "delete header._crcHtml",
 		"Classic header rebuild must drop the Condensed HTML cache or the next fill skips")
 	mustContain(t, core, `header.querySelector('.crc-header-line')`,
@@ -456,6 +504,31 @@ func TestClassicCondensedFooterHochrechnungUsesPrediction(t *testing.T) {
 		"integer programmes show predictionInt as HR")
 	mustContain(t, crc, "rangeData.predictionDecimal",
 		"Auflage / LGA shows predictionDecimal as HR")
+}
+
+func TestShotTraceFocusReplaysArchivedAimPath(t *testing.T) {
+	core := readRepoFile(t, "static", "target-core.js")
+	css := readRepoFile(t, "static", "style.css")
+	mustContain(t, core, "function wireShotTraceFocus",
+		"scheibe shots must accept hover/click to show a prior Zielweg")
+	mustContain(t, core, "function toggleShotTracePin",
+		"a tap on a shot must pin its archived Zielweg until the next tap or shot")
+	mustContain(t, core, "function focusedShotIndex",
+		"pellet focus, chart hover, and pin must share one shot selection")
+	mustContain(t, core, "archiveForShot",
+		"prior Zielwege come from the per-shot archive, not only the live buffer")
+	mustContain(t, core, "clearShotTraceFocus(rangeNum)",
+		"a new Messrahmen shot must drop the pinned prior Zielweg")
+	mustContain(t, core, "circle[data-shot-idx]",
+		"pan/zoom must not steal the pellet click used for Zielweg replay")
+	mustContain(t, core, "function hydrateAimTraces",
+		"browser refresh must rebuild Zielwege from server aimTrace on each shot")
+	mustContain(t, core, "shot.aimTrace",
+		"live payload aimTrace is the refresh source for prior Zielwege")
+	mustContain(t, css, "cursor: pointer",
+		"shot pellets must look clickable for Zielweg replay")
+	mustContain(t, css, ".target-shots.trace-pinned",
+		"a pinned prior shot must dim the other pellets like chart hover")
 }
 
 func TestClassicCondensedCurrentShotColorByValue(t *testing.T) {

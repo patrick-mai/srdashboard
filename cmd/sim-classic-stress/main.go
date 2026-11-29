@@ -34,7 +34,7 @@ var field = []struct {
 func main() {
 	httpBase := flag.String("http", "http://127.0.0.1:8080", "HTTP base")
 	host := flag.String("host", "127.0.0.1", "UDP host")
-	port := flag.Int("udp-port", 30169, "UDP port")
+	port := flag.Int("udp-port", 5000, "UDP port")
 	warmupN := flag.Int("warmup", 30, "Warmup shots per range")
 	compN := flag.Int("shots", 100, "Competition shots per range")
 	interval := flag.Duration("interval", 80*time.Millisecond, "Delay between shots")

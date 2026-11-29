@@ -78,6 +78,54 @@ func TestWettkampfPutRequiresToken(t *testing.T) {
 	}
 }
 
+func TestWettkampfRestorePrevious(t *testing.T) {
+	h, _ := testHandlers(t, "s3cret")
+	path := filepath.Join(t.TempDir(), "wettkampf.xml")
+	store, err := wettkampf.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Wettkampf = store
+	store.Observe(state.RangeSnapshot{
+		RangeNum: 1, ShooterName: "Jonas Becker", ClubName: "SV Adler",
+		Shots: []state.Shot{
+			{FullValue: 10, DecValue: 10.1, IsHot: true},
+			{FullValue: 9, DecValue: 9.2, IsHot: true},
+			{FullValue: 9, DecValue: 9.0, IsHot: true},
+		},
+		ShotNumber: 3, TotalShotsToFire: 5,
+	})
+	key := store.View().Roster[0].Key
+	cat := wettkampf.WpsCategoryMaennlich
+	store.Apply(wettkampf.Patch{Roster: []wettkampf.RosterPatch{{
+		Key: key, WpsCategory: &cat, WpsDice: []int{6, 6, 6, 6, 6, 6, 6, 6, 6},
+	}}})
+
+	s2, err := wettkampf.OpenSession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Wettkampf = s2
+	if n := len(s2.View().Roster); n != 0 {
+		t.Fatalf("fresh session roster=%d", n)
+	}
+
+	req := httptest.NewRequest(http.MethodPut, "/api/wettkampf", strings.NewReader(`{"action":"restore"}`))
+	req.Header.Set("X-SR-Control-Token", "s3cret")
+	rec := httptest.NewRecorder()
+	h.ServeWettkampf(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("restore status=%d %s", rec.Code, rec.Body.String())
+	}
+	var view wettkampf.Snapshot
+	if err := json.Unmarshal(rec.Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Roster) != 1 || view.Roster[0].WpsDiceSum != 54 {
+		t.Fatalf("restored %#v", view.Roster)
+	}
+}
+
 func TestRuntimePutWettkampfVisibleDoesNotReset(t *testing.T) {
 	h, _ := testHandlers(t, "s3cret")
 	h.State.ApplyShot(1, &state.ShotPayload{

@@ -1230,6 +1230,16 @@ body::before {
   line-height: 1;
 }
 
+.shooter-top-side {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.shooter-top-meta {
+  text-align: right;
+}
+
 .shooter-plugin-label {
   font-size: 0.95rem;
   font-weight: 600;
@@ -1240,6 +1250,27 @@ body::before {
   font-size: 0.85rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.shooter-apk {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--bg-0);
+  text-decoration: none;
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem;
+  background: var(--accent);
+}
+
+.shooter-aim {
+  flex: 1 0 100%;
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--score);
 }
 
 .shooter-stats {
@@ -2491,8 +2522,14 @@ body.compact-display .range-plugin-view.classic-range-view {
 }
 
 .target-shots.chart-hover .target-shots-fill circle:not(.is-hover),
-.target-shots.chart-hover .target-shots-ring circle:not(.is-hover) {
+.target-shots.chart-hover .target-shots-ring circle:not(.is-hover),
+.target-shots.trace-pinned .target-shots-fill circle:not(.is-hover),
+.target-shots.trace-pinned .target-shots-ring circle:not(.is-hover) {
   opacity: 0.22;
+}
+.target-shots-fill circle,
+.target-shots > circle.crc-last-fill {
+  cursor: pointer;
 }
 .target-shot-hover-halo {
   stroke: #fff;

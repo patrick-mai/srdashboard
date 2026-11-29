@@ -30,6 +30,7 @@ type FileCheck struct {
 var frozenIDs = []string{
 	"classic-range",
 	"classic-range-condensed",
+	"wps",
 	"ludo-2p",
 	"ludo-6p",
 	"barrikade-2p",
@@ -76,6 +77,21 @@ func Catalog() []Scenario {
 				Rel: []string{"plugins", "classic-range-condensed", "view.js"},
 				Has: []string{"const PLUGIN_ID = 'classic-range-condensed'", "SRPluginViews[PLUGIN_ID]"},
 				Why: "condensed hall/shooter lookup must keep the current plugin id",
+			}},
+		},
+		{
+			ID:        "wps",
+			PluginID:  "wps",
+			NumRanges: 2,
+			Play:      playClassicRange,
+			UI: []FileCheck{{
+				Rel: []string{"plugins", "wps", "view.js"},
+				Has: []string{"const PLUGIN_ID = 'wps'", "SRPluginViews[PLUGIN_ID]", "window.SRWPS"},
+				Why: "wps hall/shooter lookup must keep its own plugin id and SRWPS API",
+			}, {
+				Rel: []string{"static", "wps.js"},
+				Has: []string{"/api/wettkampf", "wpsDice", "wpsCategory"},
+				Why: "WPS results desk must patch category and dice on the wettkampf API",
 			}},
 		},
 		{

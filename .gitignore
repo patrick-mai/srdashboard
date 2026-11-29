@@ -9,8 +9,6 @@
 /replay-log
 /docs/*
 !/docs/*.md
-/docs/DISAG_QR.md
-/exampledata/
 
 # Ship pre-built binaries for non-developers
 !dist/**/*.exe
@@ -20,6 +18,12 @@
 
 # Go
 /vendor/
+
+# Android stand app
+/android/.gradle/
+/android/**/build/
+/android/local.properties
+/android/.kotlin/
 
 # IDE / OS
 .idea/
@@ -35,6 +39,7 @@ wettkampf.xml
 plugins/*/config.xml
 *.log
 /log/
+*.pcapng
 screenshots/.staging/
 testdata/ui-regression/
 scripts/__pycache__/
@@ -48,13 +53,12 @@ scripts/gen_sfx.py
 static/sfx/bingo-call.mp3
 static/sfx/bingo-fanfare.mp3
 static/sfx/bingo-applause.mp3
-
+/docs/DISAG_QR.md
+/exampledata/
 # Soest-Lippstadt letterhead stays local and is not part of the delivery
 plugins/classic-range-condensed/*[Ss]oest*
 plugins/classic-range-condensed/*[Ll]ippstadt*
-
-# DISAG ShotsApp → Ring Reader iOS shortcut (proprietary key schedule — keep local)
+# DISAG ShotsApp to Ring Reader iOS shortcut (proprietary key schedule — keep local)
 /shortcut/
-
 # Optional local UDP forwarder, not part of the release
 /vizfeed/

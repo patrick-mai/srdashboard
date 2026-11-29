@@ -54,7 +54,7 @@ type gameResult struct {
 func main() {
 	httpBase := flag.String("http", "http://127.0.0.1:8080", "HTTP base")
 	udpHost := flag.String("host", "127.0.0.1", "UDP host")
-	udpPort := flag.Int("udp-port", 30169, "UDP port")
+	udpPort := flag.Int("udp-port", 5000, "UDP port")
 	outPath := flag.String("out", "testdata/club-eval-results.json", "results JSON path")
 	seed := flag.Int64("seed", 42, "RNG seed")
 	only := flag.String("only", "", "comma list: classic-range,autorennen,fox-on-the-run,tannebaum-einzel,tannebaum-team")

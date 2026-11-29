@@ -112,7 +112,7 @@ type shooter struct {
 
 func main() {
 	host := flag.String("host", "127.0.0.1", "Dashboard host")
-	udpPort := flag.Int("udp-port", 30169, "UDP port")
+	udpPort := flag.Int("udp-port", 5000, "UDP port")
 	httpBase := flag.String("http", "http://127.0.0.1:8080", "HTTP base URL")
 	nShots := flag.Int("shots", 40, "Competition shots per range")
 	nWarmup := flag.Int("warmup", warmupShots, "Warmup shots per range before race start")

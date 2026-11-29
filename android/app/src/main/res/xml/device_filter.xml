@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SCATT, vendor 0x1224. Basic is product 0x1F01. MX-W2 and MX-02
+         also open the app, then stay unread. -->
+    <usb-device vendor-id="4644" />
+</resources>

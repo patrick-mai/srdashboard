@@ -335,7 +335,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 
 	// Lock Otto's partial so a later session cannot clobber it.
 	locked := true
-	wk.Apply(Patch{Roster: []RosterPatch{{Key: rosterByName(wk.View(), o.name()).Key, TeamID: rosterByName(wk.View(), o.name()).TeamID, Locked: &locked}}})
+	wk.Apply(Patch{Roster: []RosterPatch{{Key: rosterByName(wk.View(), o.name()).Key, TeamID: strPtr(rosterByName(wk.View(), o.name()).TeamID), Locked: &locked}}})
 
 	// Clear hall for wave 2 (async: next 6 come in).
 	for rng := 1; rng <= 6; rng++ {
@@ -404,8 +404,8 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	jonasSum := jonas.SumInt
 
 	wk.Apply(Patch{Roster: []RosterPatch{
-		{Key: lisa.Key, TeamID: ostID, Locked: &locked},
-		{Key: jonas.Key, TeamID: westID},
+		{Key: lisa.Key, TeamID: strPtr(ostID), Locked: &locked},
+		{Key: jonas.Key, TeamID: strPtr(westID)},
 	}})
 	v = wk.View()
 	if teamByName(v, "Adler I").Count != 2 {
@@ -482,7 +482,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	patches := make([]RosterPatch, 0, len(v.Roster))
 	unlocked := false
 	for _, r := range v.Roster {
-		patches = append(patches, RosterPatch{Key: r.Key, TeamID: ostID, Locked: &unlocked})
+		patches = append(patches, RosterPatch{Key: r.Key, TeamID: strPtr(ostID), Locked: &unlocked})
 	}
 	wk.Apply(Patch{Roster: patches})
 	if teamByName(wk.View(), "Ost I").Count != 6 {
