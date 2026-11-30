@@ -1,9 +1,9 @@
 # Änderungsnotizen
 
-## Unreleased
+## sids
 
-- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen SCATT Basic und schicken den Zielweg an das Dashboard. Der USB-Produktstring „USB MX sensor“ ist nur die Bus-Kennung, nicht der Gerätename. MX-W2 und MX-02 bleiben außen vor. Der grüne Zielweg liegt im SIDS-Fenster, auf dem Tabletdisplay und auf dem Masterdisplay; Kalibrierungs- und Wertungssatz stehen nur im Fenster und auf dem Tablet. Ein fertiger Schuss behält seinen Zielweg, ein Tipp auf das Loch holt ihn wieder. Der Weg zählt nicht als Schuss. SCATT Basic hält den Sensor exklusiv, also bleibt Basic zu, solange SIDS läuft. Eine `sids.exe` je Sensor-Rechner, Stand und Adresse im Fenster oder als `-out` und `-range`.
-- **Meyton SSMDB2** — `meyton-poll` liest die Shootmaster-Datenbank nur lesend und schickt jeden neuen Treffer als OpticScore-UDP an die Displays. Ein Prozess für alle Displays; Broadcast auf Port 5000 erreicht alle laufenden Anzeigen. Der erste Start merkt sich nur, was schon in der Datenbank liegt. Danach geht jeder neue Treffer einmal raus, in Stellung und Treffernummer, Probeschüsse (Stellung 0) als Einschießen. Pro Stand gilt die Scheibe mit der höchsten `ScheibenID`. Schütze, Verein, Mannschaft und Disziplin stehen vor dem ersten Schuss auf der Bahn. Der Cursor liegt in `meyton-poll.json`, ein Neustart schickt dieselben Löcher nicht noch einmal. `-replay` schickt die offenen Scheiben einmal und läuft danach live weiter.
+- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen SCATT Basic und zeichnen den Zielweg. Er zählt nicht als Schuss.
+- **Meyton** — `meyton-poll` liest die Shootmaster-Datenbank und schickt neue Treffer an die Displays.
 
 ## v0.6
 
