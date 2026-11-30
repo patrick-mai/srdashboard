@@ -1,6 +1,6 @@
 # SRDashboard
 
-Live hall display for **DISAG OpticScore**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins.
+Live Masterdisplay for **DISAG OpticScore** and **Meyton Shootmaster**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins. OpticScore sends JSON Live straight to the dashboard. A Meyton range runs `meyton-poll` once; that process reads SSMDB2 and sends the same UDP.
 
 **Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.6](CHANGELOG.md).
 
@@ -29,17 +29,17 @@ The same view on a stand tablet (`/1`, `/2`, …):
 
 ![Classic Range shooter tablet](./screenshots/classic-range-shooter.png)
 
-**Classic Range Condensed** especially for Daniel, who has ears like a bat but the eyes of a mole, is the same live hall without the last-10 chart or the full stats table — header, target, last shot, Teiler, **HR** (Hochrechnung), Summe and Serien only. Chips show LG40 / LPA30 / KK60 from the OpticScore programme. Switch to it from **Menü**.
+**Classic Range Condensed** especially for Daniel, who has ears like a bat but the eyes of a mole, is the same live Masterdisplay without the last-10 chart or the full stats table — header, target, last shot, Teiler, **HR** (Hochrechnung), Summe and Serien only. Chips show LG40 / LPA30 / KK60 from the OpticScore programme. Switch to it from **Menü**.
 
 On Condensed, a **Wettkampf** tile sits to the right of the lanes (Bahnwahl checkbox **Wettkampf**): team Summe, Prognose and `n/Soll`. Teams come from the UDP team or club; the gear on the tile assigns people. Probe does not count. A new board process starts with an empty tile.
 
-![Classic Range Condensed hall with six stands](./screenshots/classic-range-condensed.png)
+![Classic Range Condensed Masterdisplay with six stands](./screenshots/classic-range-condensed.png)
 
 **Analyse** replays frozen session results one at a time in the Classic Range view. A new shooter on that Bahn does not overwrite the stored start. Switch to it from **Menü**.
 
 Open **Einstellungen** (`/config`) to toggle footer fields, pellet outline width, lane count and **target faces per discipline** (LG / LP / KK).
 
-The side **Menü** also sets **Farbsättigung** and pellet fill: rainbow (default) or one hue from light to deep, plus **Compact** for the hall without the target disc.
+The side **Menü** also sets **Farbsättigung** and pellet fill: rainbow (default) or one hue from light to deep, plus **Compact** for the Masterdisplay without the target disc.
 
 ![Classic Range with side menu open](./screenshots/classic-range-menu.png)
 
@@ -59,7 +59,7 @@ Every stand with shots has a **QR** button in the lane header. It encodes the cu
 
 The dialog can also show the JSON payload (debug / copy). PNG and metadata are available at `/api/qr.png?range=N&fmt=rr` if you need the code outside the UI.
 
-The hall overlay looks like this when a QR is open:
+The Masterdisplay overlay looks like this when a QR is open:
 
 ![Ring Reader QR on the master display](./screenshots/classic-range-qr.png)
 
@@ -69,7 +69,7 @@ The hall overlay looks like this when a QR is open:
 
 ## Game plugins
 
-Switch the active plugin from the master **Menü**. Shared games use one hall layout plus per-stand tablets. After Einschießen, **Start** (or auto-start when every stand is ready). Tap **Regeln** on the master display for the full rulebook of the active game.
+Switch the active plugin from the master **Menü**. Shared games use one Masterdisplay layout plus per-stand tablets. After Einschießen, **Start** (or auto-start when every stand is ready). Tap **Regeln** on the master display for the full rulebook of the active game.
 
 Several games also score a **hole-in-hole**: at least 50 % overlap with that lane’s last scoring shot, and a raw value above 8.5. Mixed-ability fields are balanced with personal par, calibration, or handicap — never by asking anyone to aim off centre.
 
@@ -131,7 +131,7 @@ First full line (row, column, or diagonal) wins. Optional full-card mode require
 
 On `/compact` the cards keep the leftover space; the target disc is omitted.
 
-![Zehner-Bingo compact hall](./screenshots/zehner-bingo-compact.png)
+![Zehner-Bingo compact Masterdisplay](./screenshots/zehner-bingo-compact.png)
 
 ### Tauziehen
 
@@ -171,7 +171,7 @@ Highest banked total wins.
 
 ### KO-Pokal
 
-A short qualifying round seeds a knockout bracket. Duels then play one at a time on the hall screen: both shoot once per point, higher effective value takes it, a hole-in-hole takes it outright, a tie replays. First to the configured point total advances. Non-power-of-two fields get byes; an optional third-place match follows.
+A short qualifying round seeds a knockout bracket. Duels then play one at a time on the Masterdisplay screen: both shoot once per point, higher effective value takes it, a hole-in-hole takes it outright, a tie replays. First to the configured point total advances. Non-power-of-two fields get byes; an optional third-place match follows.
 
 The bracket champion wins.
 
@@ -215,7 +215,7 @@ If the dashboard was restarted mid-match, **Einstellungen → Wiederherstellung*
 
 ## Windows installation
 
-You need a Windows PC on the same network as OpticScore (hall PC or a dedicated display PC).
+You need a Windows PC on the same network as OpticScore (range PC or a dedicated display PC).
 
 1. Copy the Windows package so these stay **in the same folder**:
   - `srdashboard.exe`
@@ -225,10 +225,10 @@ You need a Windows PC on the same network as OpticScore (hall PC or a dedicated 
 2. Double-click `srdashboard.exe`.
   If Windows Firewall asks, allow it on the **private** range network.
 3. Open a browser on the display PC: **[http://localhost:8080](http://localhost:8080)**
-4. In **DISAG OpticScore**, enable **JSON Live** and send it to this PC on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
+4. In **DISAG OpticScore**, enable **JSON Live** and send it to this PC on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills. A Meyton range uses [meyton-poll](#meyton-shootmaster) on that same port instead.
 5. Tablets / extra screens on the LAN:
-  - Hall grid: `http://<pc-ip>:8080`
-  - Compact hall (no target disc): `http://<pc-ip>:8080/compact`
+  - Masterdisplay: `http://<pc-ip>:8080`
+  - Compact Masterdisplay (no target disc): `http://<pc-ip>:8080/compact`
   - Stand 1: `http://<pc-ip>:8080/1` (same for `/2`, `/3`, …)
   - Settings: `http://<pc-ip>:8080/config`
 
@@ -246,7 +246,7 @@ Pass a custom config path as the first argument: `srdashboard.exe D:\range\confi
 
 | Port                         | Config                                        | Role                                                                                                                            |
 | ---------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| **Admin** (default **8080**) | `display/adminPort` (or `PORT` env)           | Full control: master, stands, `/config`, plugin switch, live reset. On the controlled hall LAN an empty `controlToken` is fine. |
+| **Admin** (default **8080**) | `display/adminPort` (or `PORT` env)           | Full control: master, stands, `/config`, plugin switch, live reset. On the controlled range LAN an empty `controlToken` is fine. |
 | **Public** (optional)        | `display/publicPort` — `0` = off, e.g. `8081` | Read-only **master + stands**. No `/config`, no mutations. Safe to put behind a reverse proxy / publish elsewhere.              |
 
 
@@ -361,7 +361,7 @@ A config path as the first argument. Keep `WorkingDirectory=/opt/srdashboard`, b
 ExecStart=/opt/srdashboard/srdashboard /opt/srdashboard/config.xml
 ```
 
-5. In **DISAG OpticScore**, enable **JSON Live** and send it to the Pi's address on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills.
+5. In **DISAG OpticScore**, enable **JSON Live** and send it to the Pi's address on UDP port **5000** (the default in `config.xml`). As soon as a stand fires, the matching panel fills. A Meyton range uses [meyton-poll](#meyton-shootmaster) on that same port instead.
 6. Tablets and extra screens use the same URLs as on Windows: Master Display `http://<pi-ip>:8080`, compact `/compact`, stand `/1`, settings `/config`. Admin and public ports are the same `config.xml` settings as in the Windows section.
 
 Raspberry Pi OS does not filter inbound traffic. If `ufw` is on:
@@ -401,13 +401,59 @@ sudo systemctl start srdashboard
 
 
 
+## Meyton (Shootmaster)
+
+`meyton-poll` is the live feed for a Meyton range. It reads the Shootmaster database **SSMDB2** (MySQL, read-only) and sends each new shot as an OpticScore JSON Live datagram. The dashboard only listens on UDP, the same way it listens for OpticScore. Run **one** poller for all displays. A broadcast reaches every display already on port **5000**.
+
+Build it from this repo and keep the binary next to the dashboard, or on the PC that can reach the Shootmaster:
+
+```bash
+go build -o meyton-poll.exe ./cmd/meyton-poll
+```
+
+On Linux the binary is `meyton-poll` (no `.exe`).
+
+Start it with the MySQL password from the Shootmaster setup (`-password`, or the environment variable `MEYTON_PASSWORD`):
+
+```bat
+meyton-poll.exe -host 192.168.10.200 -user meyton -password <from the Shootmaster setup>
+```
+
+Defaults: host `192.168.10.200` (the Shootmaster), MySQL port `3306`, database `SSMDB2`, user `meyton`, poll every `300ms`, UDP `255.255.255.255:5000`. The dashboard's `udpPort` in `config.xml` is that same **5000**.
+
+What the Masterdisplay gets:
+
+- The latest card per stand (the highest `ScheibenID`).
+- The first start only remembers shots already in the database, so yesterday's cards stay off the screens. From then on each new shot is sent once, in Stellung and shot number.
+- Sighting (`Stellung` 0) arrives as warmup. Match shots count.
+- Before the first shot, the stand shows the shooter, club, team and discipline.
+- The discipline follows the Meyton name (Luftgewehr, Luftpistole, Kleinkaliber). If the name does not say, a `DisziplinID` that starts with 4, 5 or 6 is 50 m and beyond and uses the smallbore face.
+- A programme name without the word `Schuss` takes its length from the last three digits of `DisziplinID` (`Luftgewehr` with id `11010040` is `Luftgewehr 40 Schuss`).
+- `Ring01` is tenths of a ring (`109` is 10.9). A row that only filled `Ring` uses that whole-ring value. The coordinates stay the measured ones.
+
+The cursor file `meyton-poll.json` (next to the process) records shots already sent. A restart continues from that file. A shot that was already sent stays on the displays; a later edit of that row in SSMDB2 is logged and left as sent.
+
+`-replay` sends the cards that are open now, then continues live. Delete `meyton-poll.json` first when a previous run already marked those shots sent.
+
+Several displays, or one dashboard on another subnet:
+
+```bat
+meyton-poll.exe -udp 255.255.255.255:5000,192.168.0.50:5000
+```
+
+A poller on the display PC itself can send to `127.0.0.1:5000`. The Shootmaster must accept MySQL from the poller PC (port **3306**). The displays only need UDP **5000**, which the Windows and Linux install sections already open.
+
+---
+
+
+
 ## Displays
 
 
 | URL                                 | Role                                                                            |
 | ----------------------------------- | ------------------------------------------------------------------------------- |
 | `/?display=master`                  | All ranges (default)                                                            |
-| `/compact` or `/?display=compact`   | Compact hall without the target disc (board/trees/cards use the leftover space) |
+| `/compact` or `/?display=compact`   | Compact Masterdisplay without the target disc (board/trees/cards use the leftover space) |
 | `/?display=shooter&range=2` or `/2` | Single-range tablet                                                             |
 | `/config`                           | Site + plugin settings (**admin port only**)                                    |
 | `GET /api/mode`                     | `{ "role": "admin" }` or `{ "role": "public" }`                                 |
@@ -424,7 +470,7 @@ sudo systemctl start srdashboard
 ### Prerequisites
 
 - Go 1.24+ ([go.dev/dl](https://go.dev/dl/))
-- OpticScore JSON Live on UDP **5000** (or synthetic shots via `go run ./cmd/send-shot`)
+- OpticScore JSON Live on UDP **5000**, or `meyton-poll` against SSMDB2 (or synthetic shots via `go run ./cmd/send-shot`)
 
 
 
@@ -441,7 +487,7 @@ go test ./host/fullplay
 python scripts/ui_regression.py
 ```
 
-`host/fullplay` plays every bundled game to a finish. `python scripts/ui_regression.py` is the UI check that was ordered: a **complete game of each plugin** at **1920×1080**, screenshot hall (including menu open) + shooter, fail leftover-space scrollbars. Needs a running `./srdashboard.exe`.
+`host/fullplay` plays every bundled game to a finish. `python scripts/ui_regression.py` is the UI check that was ordered: a **complete game of each plugin** at **1920×1080**, screenshot Masterdisplay (including menu open) + shooter, fail leftover-space scrollbars. Needs a running `./srdashboard.exe`.
 
 Raspberry Pi / ARM binary (install steps: [Linux installation](#linux-installation-raspberry-pi)):
 
@@ -451,7 +497,7 @@ Raspberry Pi / ARM binary (install steps: [Linux installation](#linux-installati
 
 Pre-built binaries: `dist/windows-amd64/`, `dist/linux-amd64/`, `dist/linux-arm64/`.
 
-OpticScore JSON is parsed in `udp/`, live state in `state/`, game logic in `host/games/`, plugin views in `plugins/{id}/`, Ring Reader encoding in `qrformat/`.
+OpticScore JSON is parsed in `udp/`, live state in `state/`, game logic in `host/games/`, plugin views in `plugins/{id}/`, Ring Reader encoding in `qrformat/`. Meyton SSMDB2 is read in `meyton/` and sent by `cmd/meyton-poll` as the same UDP.
 
 Shot fields (coordinates → Teiler → DecValue → IntValue) and the LG/LP/KK Teiler tables: [docs/shot-scoring.md](docs/shot-scoring.md).
 
