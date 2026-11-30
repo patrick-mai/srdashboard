@@ -2,6 +2,7 @@
 
 ## sids
 
+- **Installation** — `install.sh` installiert den Arbeitsstand `sids` (Raspberry Pi, Linux, Windows). Das ist nicht main und nicht das abgeschlossene v0.5. `--meyton` gehört zu diesem Stand. Ein v0.6-Release gibt es noch nicht.
 - **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen SCATT Basic und zeichnen den Zielweg. Er zählt nicht als Schuss.
 - **Meyton** — `meyton-poll` liest die Shootmaster-Datenbank und schickt neue Treffer an die Displays.
 

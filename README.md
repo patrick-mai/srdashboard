@@ -217,6 +217,22 @@ If the dashboard was restarted mid-match, **Einstellungen → Wiederherstellung*
 
 You need a Windows PC on the same network as OpticScore (range PC or a dedicated display PC).
 
+In an elevated PowerShell, one command installs the current `sids` working tree to `C:\SRDashboard`, allows TCP **8080** and UDP **5000**, and starts the display at boot. `sids` is the line that will become 0.6. It still changes, and it is not `main`. v0.5 stays as published.
+
+```powershell
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | iex
+```
+
+Shootmaster, when this PC should be the one poller. `meyton-poll.exe` comes from the `sids` branch:
+
+```powershell
+$env:SRD_MEYTON = '1'
+$env:MEYTON_PASSWORD = 'from the Shootmaster setup'
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | iex
+```
+
+Running the command again replaces the program and `plugins\` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log\` and `plugins\*\config.xml` in place. The steps below are the same install by hand.
+
 1. Copy the Windows package so these stay **in the same folder**:
   - `srdashboard.exe`
   - `config.xml`
@@ -275,6 +291,30 @@ Use **64-bit** Raspberry Pi OS (Bookworm or Trixie) on a **Pi 4 or 5**. The bina
 The Pi can be only the server (Raspberry Pi OS Lite, browsers on other screens) or the server and the Master Display (desktop image, HDMI into the TV). On a Pi 4 or 5, 2 GB is enough for the server. Use 4 GB when Chromium runs on the same Pi.
 
 A normal x86-64 Linux PC uses the same steps with [`dist/linux-amd64/`](dist/linux-amd64/) (`uname -m` prints `x86_64`).
+
+### Install with one command
+
+On the Pi or the Linux PC:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash
+```
+
+The script reads `uname -m` and installs `dist/linux-arm64` or `dist/linux-amd64` from the `sids` working tree, then does the steps below: `/opt/srdashboard`, the `srdashboard` user, and the systemd service. `sids` is the line that will become 0.6. It still changes, and it is not `main`. v0.5 stays as published. `armv7l` stops, because that is the 32-bit image.
+
+HDMI kiosk, when the desktop image is the Master Display:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --kiosk
+```
+
+Shootmaster, when this machine should be the one poller. `meyton-poll` comes from the `sids` branch:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --meyton --meyton-host 192.168.10.200 --meyton-password 'from the Shootmaster setup'
+```
+
+Running it again replaces the binary and `plugins/` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log/` and `plugins/*/config.xml` in place. The manual steps below are what the script does.
 
 ### Raspberry Pi 3B+
 
