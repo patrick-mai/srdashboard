@@ -110,6 +110,7 @@ func main() {
 		Wettkampf:   wkStore,
 	}
 	udpListener.SetShotFilter(handlers)
+	attachTrace(udpListener, hub, st)
 	udpListener.SetShotNotifier(func(rng int, shot state.Shot, shotIndex int) {
 		ps.OnShot(rng, shot, shotIndex)
 		// Only re-sync ready flags on warmup transitions — every shot used to

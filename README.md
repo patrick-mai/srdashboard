@@ -1,6 +1,6 @@
 # SRDashboard
 
-Live Masterdisplay for **DISAG OpticScore** and **Meyton Shootmaster**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins. OpticScore sends JSON Live straight to the dashboard. A Meyton range runs `meyton-poll` once; that process reads SSMDB2 and sends the same UDP.
+Live Masterdisplay for **DISAG OpticScore** and **Meyton Shootmaster**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins. OpticScore sends JSON Live straight to the dashboard. A Meyton range runs `meyton-poll` once; that process reads SSMDB2 and sends the same UDP. An experimental **Zielweg** can be sent by **SIDS** (Scatt in der Scheibe).
 
 **Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.6](CHANGELOG.md).
 
@@ -442,6 +442,30 @@ meyton-poll.exe -udp 255.255.255.255:5000,192.168.0.50:5000
 ```
 
 A poller on the display PC itself can send to `127.0.0.1:5000`. The Shootmaster must accept MySQL from the poller PC (port **3306**). The displays only need UDP **5000**, which the Windows and Linux install sections already open.
+
+---
+
+
+
+## SIDS Zielweg (experimental)
+
+**SIDS** is Scatt in der Scheibe. It reads the small **SCATT Basic** sensor and sends the **Zielweg** to the dashboard over UDP. The Android **Stand** app does the same from a tablet with the sensor on USB. The Zielweg is the aim path drawn on the target. It is not a shot and it does not enter the score.
+
+The USB product string on this firmware reads “USB MX sensor”. That label is the bus id, not the device. The large sensors are MX-W2 and MX-02. This build does not open them.
+
+This is experimental. SCATT Basic keeps the USB device to itself, so Basic stays closed while SIDS is running.
+
+On Windows the program is [`dist/windows-amd64/sids.exe`](dist/windows-amd64/sids.exe). It opens a window with the target. Address, stand, send rate and face (LG / LP / KK) sit on the right and stay in `sids.json` next to the exe. The same values can be passed for one start:
+
+```bat
+sids.exe -out 127.0.0.1:5000 -range 1
+```
+
+The default send rate is 10 Hz, on the dashboard UDP port **5000**. The green Zielweg is drawn in the SIDS window, on the stand tablet (`/1`, `/2`, …) and on the Masterdisplay. The SIDS window and the tablet say when the hold is the calibration shot and when it is the scored shot. The Masterdisplay draws the path and leaves that sentence off. A finished shot keeps its Zielweg: hover or tap the pellet to show it again. Closing the window ends the run and writes `sids-usb.log` and `sids-bahn.png` beside the exe.
+
+One `sids.exe` per sensor PC. Every copy uses the same dashboard address. The stand number is the one in the window, or `-range`.
+
+The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.apk). It opens the stand page of the dashboard and sends the Zielweg to UDP port **5000**. Dashboard address, stand and UDP target are in its settings.
 
 ---
 
