@@ -103,7 +103,7 @@ func ShotCount(id int) int {
 	return n
 }
 
-// MenuLabel is the OpticScore programme string. The hall reads the shot
+// MenuLabel is the OpticScore programme string. The Masterdisplay reads the shot
 // count from the word "Schuss", so a Meyton name without it gains the count
 // from DisziplinID.
 func MenuLabel(s Scheibe) string {
@@ -190,8 +190,8 @@ func RejectReason(s Scheibe, t Treffer) string {
 }
 
 // LanePacket is an Event/Lane datagram so the name is on the stand before
-// the first shot. Public builds ignore Lane; the shot datagram carries the
-// same shooter.
+// the first shot. The dashboard receives Lane on public and private trees;
+// the shot datagram still carries the same shooter.
 func LanePacket(s Scheibe, warmup bool) ([]byte, error) {
 	obj := map[string]any{
 		"Range":    s.Stand,

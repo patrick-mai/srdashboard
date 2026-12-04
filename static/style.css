@@ -655,99 +655,6 @@ body::before {
   flex: 1 1 auto;
 }
 
-.lcars-content.shared-match-layout {
-  padding: 0.75rem 1rem 1.25rem;
-}
-
-#match-leaderboard {
-  padding: 0.5rem 1rem 0;
-}
-
-#match-leaderboard[hidden] { display: none !important; }
-
-#match-leaderboard.match-leaderboard-shared {
-  padding: 0.25rem 1rem 0;
-  border-bottom: none;
-  background: transparent;
-}
-
-.lcars-content > #match-leaderboard.match-leaderboard-shared {
-  max-width: 1600px;
-  margin: 0 auto;
-  width: 100%;
-}
-
-.lcars-content.shared-match-layout > #match-leaderboard.match-leaderboard-shared {
-  padding: 0.5rem 0 1rem;
-}
-
-.shared-match-split {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 1rem;
-  width: 100%;
-}
-
-#shared-range-focus {
-  display: none;
-  flex: 0 0 min(38%, 480px);
-  width: min(38%, 480px);
-  max-width: 480px;
-  min-width: 280px;
-  padding: 0;
-}
-
-.lcars-content.shared-match-layout #shared-range-focus {
-  display: block;
-}
-
-#shared-range-focus .range-panel {
-  width: 100%;
-  height: 100%;
-  min-height: min(68vh, 720px);
-}
-#shared-range-focus .range-footer,
-#shared-range-focus .last10-chart-wrap { display: none !important; }
-#shared-range-focus .range-target {
-  flex: 0 1 auto;
-  min-height: 0;
-  /* Square paint area — avoid tall letterboxing that clips the disk visually */
-  aspect-ratio: 1 / 1;
-  width: min(100%, min(56vh, 560px));
-  max-width: 100%;
-  height: auto;
-  max-height: min(56vh, 560px);
-  margin-inline: auto;
-}
-
-.shared-match-split #match-pluginboard {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.shared-match-split #match-pluginboard .ludo-star-svg {
-  min-height: min(68vh, 720px);
-  max-height: min(75vh, 820px);
-}
-
-@media (max-width: 900px) {
-  .shared-match-split { flex-direction: column; }
-  #shared-range-focus {
-    flex: none;
-    width: 100%;
-    max-width: none;
-  }
-  #shared-range-focus .range-panel { min-height: 360px; }
-  #shared-range-focus .range-target {
-    max-height: min(42vh, 360px);
-  }
-  .shared-match-split #match-pluginboard .ludo-star-svg {
-    min-height: 360px;
-    max-height: 520px;
-  }
-}
-
 .shared-shot-banner {
   display: flex;
   flex-wrap: wrap;
@@ -779,15 +686,6 @@ body::before {
   text-align: center;
   color: var(--muted);
   padding: 1rem;
-}
-
-#match-leaderboard h3 {
-  margin: 0 0 0.5rem;
-  font-family: var(--font-display);
-  font-size: 1.1rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
 }
 
 .standings-table {
@@ -1920,7 +1818,7 @@ body.config-display {
   display: none !important;
 }
 
-/* Compact hall: score list without Scheibe (CRC / Classic, same as game plugins). */
+/* Compact Masterdisplay: score list without Scheibe (CRC / Classic, same as game plugins). */
 body.compact-display #ranges-grid {
   align-content: start;
   overflow: auto;
@@ -2558,6 +2456,13 @@ body.compact-display .range-plugin-view.classic-range-view {
   gap: 6px;
   align-items: center;
 }
+.range-footer .scatt-file {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.range-footer .scatt-file:hover { color: var(--text, #e8e6e3); }
 .range-footer .footer-inner-table {
   width: auto;
   max-width: 100%;

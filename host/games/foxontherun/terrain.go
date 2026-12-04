@@ -1,5 +1,7 @@
 package foxontherun
 
+import "srdashboard/host/games/gameutil"
+
 // Terrain flavor buckets (presentation). Math uses dampen/aid only.
 // Labels use ASCII ae/ue/oe so the source file stays encoding-safe on Windows.
 
@@ -47,12 +49,12 @@ type terrainEffect struct {
 // computeTerrain returns dampen/aid for the upcoming shot based on current lead.
 // Dampen applies to the leading side; trail aid (default 0) to the trailer.
 func computeTerrain(lead float64, escapeTarget float64, shotIndex int, forFoxShot bool, cfg map[string]any) terrainEffect {
-	if !cfgBool(cfg, "terrainEnabled", true) {
+	if !gameutil.CfgBool(cfg, "terrainEnabled", true) {
 		return terrainEffect{}
 	}
-	band := cfgFloat(cfg, "terrainBand", 5)
-	dampMax := cfgFloat(cfg, "terrainDampMax", 1.0)
-	aidMax := cfgFloat(cfg, "trailAidMax", 0)
+	band := gameutil.CfgFloat(cfg, "terrainBand", 5)
+	dampMax := gameutil.CfgFloat(cfg, "terrainDampMax", 1.0)
+	aidMax := gameutil.CfgFloat(cfg, "trailAidMax", 0)
 	if escapeTarget <= 0 {
 		escapeTarget = 30
 	}

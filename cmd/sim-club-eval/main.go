@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"srdashboard/cmd/internal/simhttp"
 	"srdashboard/udp"
 )
 
@@ -115,7 +116,7 @@ func runGame(base, addr, plugin string, rng *rand.Rand) gameResult {
 		res.DurationMs = res.FinishedAt.Sub(res.StartedAt).Milliseconds()
 	}()
 
-	if err := postJSON(base+"/api/plugins/activate", map[string]any{"id": plugin}); err != nil {
+	if err := simhttp.PostJSON(base+"/api/plugins/activate", map[string]any{"id": plugin}); err != nil {
 		res.Error = "activate: " + err.Error()
 		return res
 	}
@@ -134,7 +135,7 @@ func runGame(base, addr, plugin string, rng *rand.Rand) gameResult {
 			"maxChaseShots":  24,
 		})
 		time.Sleep(150 * time.Millisecond)
-		_ = postJSON(base+"/api/plugins/activate", map[string]any{"id": plugin})
+		_ = simhttp.PostJSON(base+"/api/plugins/activate", map[string]any{"id": plugin})
 		time.Sleep(200 * time.Millisecond)
 		res.ShotsSent, res.Phase, res.Error = runFox(base, addr, rng)
 		// restore fox pacing defaults after short-night eval
@@ -147,7 +148,7 @@ func runGame(base, addr, plugin string, rng *rand.Rand) gameResult {
 		res.Error = "unknown plugin"
 	}
 
-	sess, _ := getJSON(base + "/api/plugins/session")
+	sess, _ := simhttp.GetJSON(base + "/api/plugins/session")
 	res.Session = sess
 	if res.Phase == "" {
 		res.Phase = extractPhase(sess)
@@ -159,7 +160,7 @@ func runGame(base, addr, plugin string, rng *rand.Rand) gameResult {
 func runClassic(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg string) {
 	resetAll(base)
 	for _, sh := range clubField {
-		_ = postJSON(base+"/api/plugins/control", map[string]any{
+		_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{
 			"action": "sync_live",
 			"params": map[string]any{"live": map[string]any{
 				fmt.Sprintf("%d", sh.Range): map[string]any{
@@ -191,7 +192,7 @@ func runClassic(base, addr string, rng *rand.Rand) (shots int, phase string, err
 
 func runAutorennen(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg string) {
 	resetAll(base)
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
 	nShots := 10
 	liveWarm := map[string]any{}
 	for _, sh := range clubField {
@@ -202,7 +203,7 @@ func runAutorennen(base, addr string, rng *rand.Rand) (shots int, phase string, 
 			"shooterName":      sh.Name,
 		}
 	}
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": liveWarm}})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": liveWarm}})
 
 	for w := 0; w < 2; w++ {
 		for _, sh := range clubField {
@@ -226,7 +227,7 @@ func runAutorennen(base, addr string, rng *rand.Rand) (shots int, phase string, 
 			"shooterName":      sh.Name,
 		}
 	}
-	if err := postJSON(base+"/api/plugins/control", map[string]any{
+	if err := simhttp.PostJSON(base+"/api/plugins/control", map[string]any{
 		"action": "start", "params": map[string]any{"live": liveRace},
 	}); err != nil {
 		return shots, "arming", err.Error()
@@ -249,13 +250,13 @@ func runAutorennen(base, addr string, rng *rand.Rand) (shots int, phase string, 
 		time.Sleep(120 * time.Millisecond)
 	}
 	time.Sleep(500 * time.Millisecond)
-	sess, _ := getJSON(base + "/api/plugins/session?range=1")
+	sess, _ := simhttp.GetJSON(base + "/api/plugins/session?range=1")
 	return shots, extractPhase(sess), ""
 }
 
 func runFox(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg string) {
 	resetAll(base)
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
 	// Use 5 shooters (plan concurrent field); leave range 6 inactive via no sync... but shared games use all ranges.
 	// Keep all 6 for consistency with config ranges=6.
 	live := map[string]any{}
@@ -266,7 +267,7 @@ func runFox(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg 
 			"isWarmup":    false,
 		}
 	}
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": live}})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": live}})
 
 	// calibration: 2 shots each
 	for c := 0; c < 2; c++ {
@@ -282,12 +283,12 @@ func runFox(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg 
 		}
 	}
 	time.Sleep(200 * time.Millisecond)
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "start", "params": map[string]any{"live": live}})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "start", "params": map[string]any{"live": live}})
 	time.Sleep(250 * time.Millisecond)
 
 	deadline := time.Now().Add(90 * time.Second)
 	for time.Now().Before(deadline) {
-		sess, err := getJSON(base + "/api/plugins/session?range=1")
+		sess, err := simhttp.GetJSON(base + "/api/plugins/session?range=1")
 		if err != nil {
 			return shots, phase, err.Error()
 		}
@@ -330,7 +331,7 @@ func runFox(base, addr string, rng *rand.Rand) (shots int, phase string, errMsg 
 
 func runTannebaum(base, addr string, rng *rand.Rand, team bool) (shots int, phase string, errMsg string) {
 	resetAll(base)
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "reset"})
 	liveWarm := map[string]any{}
 	for _, sh := range clubField {
 		liveWarm[fmt.Sprintf("%d", sh.Range)] = map[string]any{
@@ -339,7 +340,7 @@ func runTannebaum(base, addr string, rng *rand.Rand, team bool) (shots int, phas
 			"isWarmup":    true,
 		}
 	}
-	_ = postJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": liveWarm}})
+	_ = simhttp.PostJSON(base+"/api/plugins/control", map[string]any{"action": "sync_live", "params": map[string]any{"live": liveWarm}})
 	for _, sh := range clubField {
 		dec := sampleDec(rng, sh.Mean)
 		x, y, d := coords(rng, dec)
@@ -358,7 +359,7 @@ func runTannebaum(base, addr string, rng *rand.Rand, team bool) (shots int, phas
 			"isWarmup":    false,
 		}
 	}
-	if err := postJSON(base+"/api/plugins/control", map[string]any{
+	if err := simhttp.PostJSON(base+"/api/plugins/control", map[string]any{
 		"action": "start", "params": map[string]any{"live": live},
 	}); err != nil {
 		return shots, "arming", err.Error()
@@ -375,7 +376,7 @@ func runTannebaum(base, addr string, rng *rand.Rand, team bool) (shots int, phas
 	deadline := time.Now().Add(75 * time.Second)
 	ti := 0
 	for time.Now().Before(deadline) {
-		sess, err := getJSON(base + "/api/plugins/session?range=1")
+		sess, err := simhttp.GetJSON(base + "/api/plugins/session?range=1")
 		if err != nil {
 			return shots, phase, err.Error()
 		}
@@ -474,23 +475,6 @@ func shooterByRange(r int) shooter {
 	return shooter{Name: "UDP", Mean: 8, Range: r}
 }
 
-func postJSON(url string, body any) error {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	resp, err := http.Post(url, "application/json", bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("%s: %s %s", url, resp.Status, string(b))
-	}
-	return nil
-}
-
 func putPluginConfig(base, id string, overrides map[string]any) error {
 	data, err := json.Marshal(map[string]any{"overrides": overrides})
 	if err != nil {
@@ -511,19 +495,6 @@ func putPluginConfig(base, id string, overrides map[string]any) error {
 		return fmt.Errorf("put config: %s %s", resp.Status, string(b))
 	}
 	return nil
-}
-
-func getJSON(url string) (map[string]any, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	var out map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 func viewModel(sess map[string]any) map[string]any {

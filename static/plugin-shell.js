@@ -191,7 +191,7 @@ window.SRPluginShell = (function () {
     if (!url) throw new Error('refusing to load plugin view from ' + viewUrl);
     url.searchParams.set('t', String(Date.now()));
     const script = document.createElement('script');
-    // Six hall lanes used to race this check and insert view.js six times.
+    // Six Masterdisplay lanes used to race this check and insert view.js six times.
     // Classic scripts share the window scope, so a second load with top-level
     // const/let throws "Identifier has already been declared".
     loadingScripts[pluginId] = new Promise(function (resolve, reject) {

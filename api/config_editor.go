@@ -21,7 +21,6 @@ import (
 type ConfigResponse struct {
 	UDPPort          int                `json:"udpPort"`
 	UDPForward       string             `json:"udpForward"`
-	ODBCName         string             `json:"odbcName"`
 	Ranges           int                `json:"ranges"`
 	LayoutColumns    int                `json:"layoutColumns"`
 	Footer           config.Footer      `json:"footer"`
@@ -60,7 +59,6 @@ func (h *Handlers) configResponse() ConfigResponse {
 	return ConfigResponse{
 		UDPPort:          cfg.UDPPort,
 		UDPForward:       cfg.UDPForward,
-		ODBCName:         cfg.ODBCName,
 		Ranges:           cfg.Ranges,
 		LayoutColumns:    cfg.LayoutColumns,
 		Footer:           cfg.Footer,
@@ -95,7 +93,6 @@ func (h *Handlers) responseToConfig(resp ConfigResponse, old *config.Config) *co
 	return &config.Config{
 		UDPPort:       resp.UDPPort,
 		UDPForward:    strings.TrimSpace(resp.UDPForward),
-		ODBCName:      resp.ODBCName,
 		Ranges:        resp.Ranges,
 		LayoutColumns: resp.LayoutColumns,
 		Footer:        resp.Footer,
@@ -150,9 +147,6 @@ func restartFieldsForConfig(old, new *config.Config) []string {
 	if strings.TrimSpace(old.UDPForward) != strings.TrimSpace(new.UDPForward) {
 		fields = append(fields, "udpForward")
 	}
-	if old.ODBCName != new.ODBCName {
-		fields = append(fields, "odbcName")
-	}
 	if old.Plugins.Dir != new.Plugins.Dir {
 		fields = append(fields, "pluginsDir")
 	}
@@ -166,7 +160,6 @@ func (h *Handlers) applyConfigHotReload(newCfg *config.Config) {
 	h.mutateCfg(func(c *config.Config) {
 		c.UDPPort = newCfg.UDPPort
 		c.UDPForward = newCfg.UDPForward
-		c.ODBCName = newCfg.ODBCName
 		c.Ranges = newCfg.Ranges
 		c.LayoutColumns = newCfg.LayoutColumns
 		c.Footer = newCfg.Footer
@@ -270,7 +263,7 @@ type pluginConfigSaveRequest struct {
 
 // PluginConfig handles GET/PUT /api/plugins/:id/config.
 func (h *Handlers) PluginConfig(w http.ResponseWriter, r *http.Request, pluginID string) {
-	ap, err := h.Plugins.GetActive(pluginID)
+	ap, err := h.Plugins.Get(pluginID)
 	if err != nil {
 		http.NotFound(w, r)
 		return

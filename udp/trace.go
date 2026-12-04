@@ -8,8 +8,9 @@ import (
 
 // TracePoint is one aim sample in millimetres, origin at the target centre.
 type TracePoint struct {
-	X float64 `json:"X"`
-	Y float64 `json:"Y"`
+	X    float64 `json:"X"`
+	Y    float64 `json:"Y"`
+	Shot bool    `json:"Shot,omitempty"`
 }
 
 // TraceNotifier runs after a Zielweg datagram is accepted. It must not score.

@@ -25,7 +25,7 @@ type Cursor struct {
 // Engine turns an SSMDB2 snapshot into OpticScore UDP datagrams.
 // The first call without replay only remembers what is already in the
 // database, so a poller started against yesterday's cards does not flood
-// the hall. Later treffer are sent, in Stellung/Treffer order, once.
+// the displays. Later treffer are sent, in Stellung/Treffer order, once.
 type Engine struct {
 	primed    bool
 	seen      map[string]string

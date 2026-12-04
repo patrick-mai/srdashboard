@@ -6,17 +6,31 @@ package org.meisterschuetzen.stand
  * shot after 30 empty packets. OUT 0xFF is a bus reset and is never sent.
  * OUT 0x80 goes out only at the end of commitA6, after the tables are loaded.
  *
- * On this firmware the USB product string reads "USB MX sensor". The product
- * is still Basic. The large sensors are MX-W2 and MX-02. They need their own
- * protocol and must not be opened with this command list.
+ * On this firmware the USB product string reads "USB MX sensor". That string
+ * is only a bus label — the product is still SCATT Basic. SCATT MX-02 and
+ * SCATT MX-W2 need [ExpertSession] and must not use this command list.
  */
 object SensorIds {
     const val VID = 0x1224
     const val BASIC_PID = 0x1F01
 
+    fun classify(productId: Int): SensorModel {
+        if (productId == BASIC_PID) return SensorModel.Basic
+        return ExpertIds.modelFor(productId)
+    }
+
     fun unsupported(productId: Int): String {
-        return "SCATT %04X/%04X erkannt. MX-W2 und MX-02 sind noch nicht angebunden."
-            .format(VID, productId)
+        val model = classify(productId)
+        return ExpertSession(model, productId).pendingMessage()
+    }
+
+    fun busProductNote(product: String?): String {
+        val p = product?.trim().orEmpty()
+        if (p.isEmpty()) return "—"
+        if (p.equals("USB MX sensor", ignoreCase = true)) {
+            return "$p (Bus-Kennung, kein Modellname)"
+        }
+        return p
     }
 }
 
@@ -71,6 +85,13 @@ class Session(private val link: Link, private val log: (String) -> Unit = {}) {
         private set
 
     private val points = ArrayDeque<AimPoint>()
+    private val full = ArrayList<ScattPoint>()
+    private val fullRaw = ArrayList<ByteArray?>()
+    private val closed = ArrayList<ScattShot>()
+    private var breakAt = -1
+    private var fullStarted = 0L
+    var scattGeneration: Int = 0
+        private set
     private var centerX = 0.0
     private var centerY = 0.0
     private var haveCenter = false
@@ -142,6 +163,7 @@ class Session(private val link: Link, private val log: (String) -> Unit = {}) {
             if (emptyRun >= 30) {
                 regularSent = true
                 setPhase("shot")
+                markBreak()
                 log("Regulärer Schuss.")
                 val step = runSteps(regular()) ?: runSteps(commitA6())
                 if (step != null) {
@@ -152,14 +174,90 @@ class Session(private val link: Link, private val log: (String) -> Unit = {}) {
         }
         if (pts.isEmpty()) return 0
         if (lastPointMs != 0L && nowMs - lastPointMs > 300) {
+            closeFull()
             points.clear()
         }
         points.addAll(pts)
         while (points.size > TRACK_SAMPLES) points.removeFirst()
+        rememberFull(pts, raw, nowMs)
         lastPointMs = nowMs
         lastX = pts.last().x
         lastY = pts.last().y
         return pts.size
+    }
+
+    /** Training file for this sensor run, including the aim still open. */
+    internal fun scattSession(range: Int): ScattSession? {
+        val shots = ArrayList<ScattShot>(closed.size + 1)
+        shots.addAll(closed)
+        openShot()?.let { shots.add(it) }
+        if (shots.isEmpty() || range < 1) return null
+        val started = shots[0].started
+        return ScattSession("basic", range, measureRate(shots), started, shots)
+    }
+
+    private fun rememberFull(pts: List<AimPoint>, raw: ByteArray, nowMs: Long) {
+        if (full.isEmpty()) {
+            fullStarted = nowMs
+            breakAt = -1
+        }
+        val records = parseStreamRecords(raw)
+        pts.forEachIndexed { i, p ->
+            if (full.size >= FULL_CAP) closeFull()
+            if (full.isEmpty()) {
+                fullStarted = nowMs
+                breakAt = -1
+            }
+            val rec = if (i < records.size) records[i].raw else null
+            full.add(ScattPoint(p.x, p.y, full.size, nowMs))
+            fullRaw.add(rec)
+        }
+        scattGeneration++
+    }
+
+    private fun markBreak() {
+        if (full.isEmpty() || breakAt >= 0) return
+        breakAt = full.lastIndex
+        scattGeneration++
+    }
+
+    private fun closeFull() {
+        val shot = openShot() ?: return
+        closed.add(shot)
+        full.clear()
+        fullRaw.clear()
+        breakAt = -1
+        scattGeneration++
+    }
+
+    private fun openShot(): ScattShot? {
+        if (full.isEmpty()) return null
+        val raws = ArrayList<ScattRaw>()
+        full.forEachIndexed { i, _ ->
+            val rec = fullRaw.getOrNull(i)
+            if (rec != null && rec.isNotEmpty()) {
+                raws.add(ScattRaw(i, rec.joinToString("") { b -> "%02x".format(b.toInt() and 0xff) }))
+            }
+        }
+        return ScattShot(breakAt, fullStarted, if (haveGen) gen else 0, full.toList(), raws)
+    }
+
+    private fun measureRate(shots: List<ScattShot>): Int {
+        val dts = ArrayList<Long>()
+        var prev = 0L
+        var have = false
+        for (sh in shots) {
+            for (p in sh.points) {
+                if (have && p.tMs > prev) dts.add(p.tMs - prev)
+                prev = p.tMs
+                have = true
+            }
+        }
+        if (dts.isEmpty()) return 0
+        dts.sort()
+        val med = dts[dts.size / 2]
+        if (med <= 0L) return 0
+        return kotlin.math.round(1000.0 / med).toInt().coerceAtLeast(1)
     }
 
     fun snapshot(): Trace {
@@ -326,6 +424,9 @@ private val LOAD_TABLES = listOf(
 
 private const val RECORD = 0x37
 private const val TRACK_SAMPLES = 2500
+private const val FULL_CAP = 120000
+
+internal class RawAim(val point: AimPoint, val raw: ByteArray)
 
 internal fun a6Token(input: UInt): UInt {
     val delta = 0x61c88647u
@@ -351,20 +452,25 @@ internal fun a6Token(input: UInt): UInt {
     }
 }
 
-internal fun parseStream(b: ByteArray): List<AimPoint> {
-    val out = ArrayList<AimPoint>()
+internal fun parseStream(b: ByteArray): List<AimPoint> =
+    parseStreamRecords(b).map { it.point }
+
+internal fun parseStreamRecords(b: ByteArray): List<RawAim> {
+    val out = ArrayList<RawAim>()
     var i = 0
     while (i < b.size) {
         if (b[i] == 0x88.toByte() && b.size - i >= 5) {
             val n = u32(b, i + 1).toInt()
             if (n < 0 || i + 5 + n > b.size) break
-            parseRecord(b, i + 5, n)?.let { out.add(it) }
+            val p = parseRecord(b, i + 5, n)
+            if (p != null) out.add(RawAim(p, b.copyOfRange(i + 5, i + 5 + n)))
             i += 5 + n
             continue
         }
         val p = parseRecord(b, i, b.size - i)
         if (p == null) break
-        out.add(p)
+        val n = minOf(RECORD, b.size - i)
+        out.add(RawAim(p, b.copyOfRange(i, i + n)))
         if (b.size - i < RECORD) break
         i += RECORD
     }

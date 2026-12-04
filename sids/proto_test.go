@@ -58,6 +58,9 @@ func TestAimFrameMatchesLog(t *testing.T) {
 	}
 	f := aimFrameFromA3(a3)
 	x, y := f.place(507.598, 230.284)
+	if math.Abs(x-(230.284-240)) > 1e-9 || math.Abs(y-(507.598-501)) > 1e-9 {
+		t.Fatalf("placed %v,%v, want target axes swapped", x, y)
+	}
 	if math.Abs(x) > 200 || math.Abs(y) > 200 {
 		t.Fatalf("placed %v,%v outside the dashboard window", x, y)
 	}
@@ -67,6 +70,23 @@ func TestAimFrameMatchesLog(t *testing.T) {
 		if math.Abs(x) > 200 || math.Abs(y) > 200 {
 			t.Fatalf("extreme %v placed %v,%v", p, x, y)
 		}
+	}
+}
+
+func TestShotMarkOnByte35(t *testing.T) {
+	raw := make([]byte, recordSize)
+	raw[1] = 5
+	putF32(raw, 0x10, 477.8)
+	putF32(raw, 0x14, 216.6)
+	raw[0x35] = 0x04
+	recs := parseStreamRecords(raw)
+	if len(recs) != 1 || !recs[0].shot {
+		t.Fatalf("shot %+v", recs)
+	}
+	raw[0x35] = 0
+	recs = parseStreamRecords(raw)
+	if len(recs) != 1 || recs[0].shot {
+		t.Fatalf("plain %+v", recs)
 	}
 }
 

@@ -1,4 +1,4 @@
-/* Classic Range Condensed — compact hall display (legacy OpticScore layout).
+/* Classic Range Condensed — compact Masterdisplay (legacy OpticScore layout).
  * Sized for 100% browser zoom to match the previous 125% zoom look. */
 .range-panel.crc-panel,
 .range-plugin-view.crc-view {
@@ -251,7 +251,7 @@ button.range-disc-toggle:focus-visible {
   color: #333;
 }
 
-/* Wettkampf summary tile — side column (3×2 + 1), not a third hall row */
+/* Wettkampf summary tile — side column (3×2 + 1), not a third Masterdisplay row */
 .range-panel.crc-wettkampf-panel {
   min-width: 0;
   min-height: 0;

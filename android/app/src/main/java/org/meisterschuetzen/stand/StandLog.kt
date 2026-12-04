@@ -122,8 +122,12 @@ internal fun usbDeviceLine(
     fun shown(s: String?) = if (s.isNullOrBlank()) "—" else s.trim()
     val sb = StringBuilder()
     sb.append("USB VID %04X PID %04X".format(vid, pid))
+    val model = if (vid == SensorIds.VID) SensorIds.classify(pid) else SensorModel.None
+    if (model != SensorModel.None) {
+        sb.append(" Modell ").append(model.label)
+    }
     sb.append(" Hersteller ").append(shown(manufacturer))
-    sb.append(" Produkt ").append(shown(product))
+    sb.append(" Produkt ").append(SensorIds.busProductNote(product))
     sb.append(" Serie ").append(shown(serial))
     if (interfaces.isEmpty()) {
         sb.append(" Klasse — kein Endpunkt")

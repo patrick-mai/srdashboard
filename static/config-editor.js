@@ -26,43 +26,9 @@
   };
 
   const PLUGIN_FIELD_LABELS = {
-    laps: 'Laps to win',
-    sectorsPerLap: 'Sectors per lap',
-    sectorProgressMax: 'Sector progress to complete',
-    speedDivisor: 'Speed divisor (higher = slower)',
-    overtakeRingGap: 'Overtake ring gap (normal)',
-    drsOvertakeRingGap: 'Overtake ring gap (DRS)',
-    drsRequiresTokens: 'DRS requires bonus tokens',
-    drsZoneSector: 'DRS sector number',
-    lapBonusCarryCap: 'Max lap bonus tokens',
-    ringTenBonusTokens: 'Tokens per ring ten',
-    cleanSectorBonusTokens: 'Tokens per clean sector',
-    overtakeBonusTokens: 'Tokens per clean overtake',
-    perfectLapBonusTokens: 'Tokens per perfect lap',
-    ringTenMovementBonus: 'Extra movement on ring ten',
-    roundTimeoutSec: 'Round timeout (seconds)',
-    reactionWindowMs: 'Reaction bonus window (ms)',
-    reactionBonusMax: 'Max reaction bonus (0–1)',
-    lightCount: 'Start light count',
-    lightIntervalMs: 'Ms between red lights',
-    greenDelayMinMs: 'Min random delay before green',
-    greenDelayMaxMs: 'Max random delay before green',
-    falseStartPenalty: 'False start penalty (sector progress)',
-    preferOpticScoreTime: 'Use OpticScore ShotDateTime for reaction',
-    defaultDifficulty: 'Default handicap tier',
-    rangeDifficulties: 'Per-range handicap tier',
-    rangeHandicaps: 'Per-range movement multiplier',
-    handicapEasyMovementScale: 'Easy movement scale',
-    handicapNormalMovementScale: 'Normal movement scale',
-    handicapHardMovementScale: 'Hard movement scale',
-    handicapNormalScoreOffset: 'Normal score offset',
-    handicapHardScoreOffset: 'Hard score offset',
-    handicapEasyScoreMin: 'Easy score floor',
-    handicapEasyScoreMax: 'Easy score ceiling',
     defaultTargetProfile: 'Standard-Scheibe (Fallback)',
     hideIdleRanges: 'Leere Bahnen ausblenden',
     disciplineTargets: 'Scheibe pro Disziplin',
-    rangeTargets: 'Scheibe pro Bahn',
     circuitId: 'Rennstrecke',
     motionMode: 'Bewegungsmodus',
     stintSize: 'Stintlänge (Pit alle N)',
@@ -158,43 +124,6 @@
     const id = 'pcfg-' + key;
     const label = esc(fieldLabel(key));
 
-    if (key === 'rangeHandicaps') {
-      const ranges = getRangesFn();
-      const rh = (value && typeof value === 'object') ? value : {};
-      let html = '<fieldset class="config-fieldset"><legend>' + label + hint + '</legend><div class="config-check-grid">';
-      for (let r = 1; r <= ranges; r++) {
-        const rk = String(r);
-        const cur = rh[rk] != null ? rh[rk] : (rh[r] != null ? rh[r] : 1);
-        html += '<label class="config-field">Bahn ' + r +
-          '<input type="number" step="any" min="0.1" max="3" data-key="' +
-          esc(key) + '" data-range="' + r + '" value="' + esc(cur) + '"></label>';
-      }
-      html += '</div></fieldset>';
-      return html;
-    }
-
-    if (key === 'rangeTargets') {
-      const ranges = getRangesFn();
-      const rt = (value && typeof value === 'object') ? value : {};
-      const profileEnums = (prop.additionalProperties && prop.additionalProperties.properties &&
-        prop.additionalProperties.properties.targetProfile &&
-        prop.additionalProperties.properties.targetProfile.enum) || TARGET_PROFILE_ENUM;
-      let html = '<fieldset class="config-fieldset"><legend>' + label + hint + '</legend><p class="config-hint">Überschreibt Disziplin-Zuordnung für einzelne Bahnen.</p><div class="config-check-grid">';
-      for (let r = 1; r <= ranges; r++) {
-        const rk = String(r);
-        const cur = rt[rk] || rt[r];
-        const profile = (cur && typeof cur === 'object' && cur.targetProfile) ? cur.targetProfile : '';
-        html += '<label class="config-field">Bahn ' + r + '<select data-key="' + esc(key) + '" data-range="' + r + '" data-subkey="targetProfile">';
-        html += '<option value="">— automatisch —</option>';
-        profileEnums.forEach(function (opt) {
-          html += '<option value="' + esc(opt) + '"' + (profile === opt ? ' selected' : '') + '>' + esc(opt) + '</option>';
-        });
-        html += '</select></label>';
-      }
-      html += '</div></fieldset>';
-      return html;
-    }
-
     if (key === 'disciplineTargets') {
       const dt = (value && typeof value === 'object') ? value : {};
       const allEnums = (prop.additionalProperties && prop.additionalProperties.enum) || TARGET_PROFILE_ENUM;
@@ -216,14 +145,14 @@
       return html;
     }
 
-    if (key === 'rangeDifficulties' || (t === 'object' && prop.additionalProperties && prop.additionalProperties.enum)) {
+    if (t === 'object' && prop.additionalProperties && prop.additionalProperties.enum) {
       const ranges = getRangesFn();
       const rd = (value && typeof value === 'object') ? value : {};
       let html = '<fieldset class="config-fieldset"><legend>' + label + hint + '</legend><div class="config-check-grid">';
       for (let r = 1; r <= ranges; r++) {
         const rk = String(r);
-        const cur = rd[rk] || rd[r] || 'normal';
-        const enums = (prop.additionalProperties && prop.additionalProperties.enum) || ['easy', 'normal', 'hard'];
+        const cur = rd[rk] || rd[r] || '';
+        const enums = prop.additionalProperties.enum;
         html += '<label class="config-field">Bahn ' + r + '<select data-key="' + esc(key) + '" data-range="' + r + '">';
         enums.forEach(function (opt) {
           html += '<option value="' + esc(opt) + '"' + (cur === opt ? ' selected' : '') + '>' + esc(opt) + '</option>';
@@ -269,17 +198,6 @@
     });
     Object.keys(schema).forEach(function (key) {
       const prop = schema[key];
-      if (key === 'rangeTargets') {
-        const rt = {};
-        panel.querySelectorAll('[data-key="' + key + '"][data-range]').forEach(function (sel) {
-          const profile = sel.value;
-          if (profile) {
-            rt[String(sel.getAttribute('data-range'))] = { targetProfile: profile };
-          }
-        });
-        merged[key] = rt;
-        return;
-      }
       if (key === 'disciplineTargets') {
         const dt = {};
         panel.querySelectorAll('[data-key="' + key + '"][data-family]').forEach(function (sel) {
@@ -296,15 +214,7 @@
         merged[key] = dt;
         return;
       }
-      if (key === 'rangeHandicaps') {
-        const rh = {};
-        panel.querySelectorAll('[data-key="' + key + '"][data-range]').forEach(function (inp) {
-          rh[String(inp.getAttribute('data-range'))] = parseFloat(inp.value);
-        });
-        merged[key] = rh;
-        return;
-      }
-      if (key === 'rangeDifficulties' || (schemaType(prop) === 'object' && prop.additionalProperties && prop.additionalProperties.enum)) {
+      if (schemaType(prop) === 'object' && prop.additionalProperties && prop.additionalProperties.enum) {
         const rd = {};
         panel.querySelectorAll('[data-key="' + key + '"][data-range]').forEach(function (sel) {
           rd[String(sel.getAttribute('data-range'))] = sel.value;
@@ -340,7 +250,6 @@
     const body = {
       udpPort: parseInt(panel.querySelector('#g-udpPort').value, 10),
       udpForward: (panel.querySelector('#g-udpForward').value || '').trim(),
-      odbcName: panel.querySelector('#g-odbcName').value,
       ranges: parseInt(panel.querySelector('#g-ranges').value, 10),
       layoutColumns: parseInt(panel.querySelector('#g-layoutColumns').value, 10),
       pluginsDir: panel.querySelector('#g-pluginsDir').value,
@@ -388,7 +297,6 @@
       '<label class="config-field">UDP-Port<input type="number" id="g-udpPort" value="' + esc(c.udpPort) + '"></label>' +
       '<label class="config-field">UDP-Weiterleitung<input type="text" id="g-udpForward" placeholder="127.0.0.1:5001 oder 192.168.1.10:5000" value="' +
         esc(c.udpForward || '') + '"></label>' +
-      '<label class="config-field">ODBC-Name<input type="text" id="g-odbcName" value="' + esc(c.odbcName) + '"></label>' +
       '<label class="config-field">Bahnen<input type="number" id="g-ranges" min="1" value="' + esc(c.ranges) + '"></label>' +
       '<label class="config-field">Layout-Spalten<input type="number" id="g-layoutColumns" min="1" value="' + esc(c.layoutColumns) + '"></label>' +
       '<label class="config-field">Plugin-Ordner<input type="text" id="g-pluginsDir" value="' + esc(c.pluginsDir) + '"></label>' +

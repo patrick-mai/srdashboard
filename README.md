@@ -489,23 +489,39 @@ A poller on the display PC itself can send to `127.0.0.1:5000`. The Shootmaster 
 
 ## SIDS Zielweg (experimental)
 
-**SIDS** is Scatt in der Scheibe. It reads the small **SCATT Basic** sensor and sends the **Zielweg** to the dashboard over UDP. The Android **Stand** app does the same from a tablet with the sensor on USB. The Zielweg is the aim path drawn on the target. It is not a shot and it does not enter the score.
+**SIDS** is Scatt in der Scheibe. It reads a SCATT optical sensor and sends the **Zielweg** to the dashboard over UDP. The Android **Stand** app does the same from a tablet. The Zielweg is the aim path drawn on the target. It is not a shot and it does not enter the score.
 
-The USB product string on this firmware reads “USB MX sensor”. That label is the bus id, not the device. The large sensors are MX-W2 and MX-02. This build does not open them.
+| Model | Status in SIDS |
+|---|---|
+| **SCATT Basic** | Live USB Zielweg (WinUSB PID `1F01`) |
+| **SCATT MX-02** | Recognised; protocol pending (Expert USB captures) |
+| **SCATT MX-W2** | Recognised; protocol pending (Expert USB / Wi‑Fi captures) |
 
-This is experimental. SCATT Basic keeps the USB device to itself, so Basic stays closed while SIDS is running.
+The USB product string on some firmwares reads “USB MX sensor”. That label is the **bus id**, not the model name — always use Basic / MX-02 / MX-W2.
 
-On Windows the program is [`dist/windows-amd64/sids.exe`](dist/windows-amd64/sids.exe). It opens a window with the target. Address, stand, send rate and face (LG / LP / KK) sit on the right and stay in `sids.json` next to the exe. The same values can be passed for one start:
+This is experimental. SCATT Basic (or Scatt Expert for MX-02 / MX-W2) keeps the device to itself, so close the official app while SIDS is running. Only one client per sensor.
+
+On Windows the program is [`dist/windows-amd64/sids.exe`](dist/windows-amd64/sids.exe). It opens a window with the target. Address, stand, send rate, **sensor model** (Automatisch / Basic / MX-02 / MX-W2), optional MX-W2 Wi‑Fi host, and face (LG / LP / KK) sit on the right and stay in `sids.json` next to the exe. The same values can be passed for one start:
 
 ```bat
 sids.exe -out 127.0.0.1:5000 -range 1
+sids.exe -sensor mx02
+sids.exe -sensor mxw2 -expert-host 192.168.4.1:5001
 ```
+
+Until MX-02 / MX-W2 captures are decoded, choosing those models (or plugging them in under Automatisch without Basic) shows a clear pending message and does not send the Basic command list. Expert notes: [`docs/scatt-expert-usb.md`](docs/scatt-expert-usb.md). **Basic USB captures on a physical PC** (VM has poor USB): [`docs/sids-basic-capture-testplan.md`](docs/sids-basic-capture-testplan.md).
 
 The default send rate is 10 Hz, on the dashboard UDP port **5000**. The green Zielweg is drawn in the SIDS window, on the stand tablet (`/1`, `/2`, …) and on the Masterdisplay. The SIDS window and the tablet say when the hold is the calibration shot and when it is the scored shot. The Masterdisplay draws the path and leaves that sentence off. A finished shot keeps its Zielweg: hover or tap the pellet to show it again. Closing the window ends the run and writes `sids-usb.log` and `sids-bahn.png` beside the exe.
 
+Names and scores below are synthetic. The aim paths are recorded SCATT traces.
+
+![Masterdisplay with six aim paths](./screenshots/sids-zielweg-master.png)
+
+![Stand tablet with the aim path](./screenshots/sids-zielweg-shooter.png)
+
 One `sids.exe` per sensor PC. Every copy uses the same dashboard address. The stand number is the one in the window, or `-range`.
 
-The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.apk). It opens the stand page of the dashboard and sends the Zielweg to UDP port **5000**. Dashboard address, stand and UDP target are in its settings.
+The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.apk). It opens the stand page of the dashboard and sends the Zielweg to UDP port **5000**. Dashboard address, stand and UDP target are in its settings. MX-02 / MX-W2 are named in the status line until their protocol is wired; Basic keeps working as before.
 
 ---
 

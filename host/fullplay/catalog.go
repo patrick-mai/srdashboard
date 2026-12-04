@@ -17,7 +17,7 @@ type Scenario struct {
 	UI         []FileCheck
 }
 
-// FileCheck locks a plugin CSS/JS invariant that already failed in the hall.
+// FileCheck locks a plugin CSS/JS invariant that already failed in the Masterdisplay.
 type FileCheck struct {
 	Rel    []string
 	Has    []string
@@ -65,7 +65,7 @@ func Catalog() []Scenario {
 			UI: []FileCheck{{
 				Rel: []string{"plugins", "classic-range", "view.js"},
 				Has: []string{"SRPluginViews['classic-range']"},
-				Why: "classic-range hall/shooter lookup must keep the current plugin id",
+				Why: "classic-range Masterdisplay/shooter lookup must keep the current plugin id",
 			}},
 		},
 		{
@@ -76,7 +76,7 @@ func Catalog() []Scenario {
 			UI: []FileCheck{{
 				Rel: []string{"plugins", "classic-range-condensed", "view.js"},
 				Has: []string{"const PLUGIN_ID = 'classic-range-condensed'", "SRPluginViews[PLUGIN_ID]"},
-				Why: "condensed hall/shooter lookup must keep the current plugin id",
+				Why: "condensed Masterdisplay/shooter lookup must keep the current plugin id",
 			}},
 		},
 		{
@@ -87,7 +87,7 @@ func Catalog() []Scenario {
 			UI: []FileCheck{{
 				Rel: []string{"plugins", "wps", "view.js"},
 				Has: []string{"const PLUGIN_ID = 'wps'", "SRPluginViews[PLUGIN_ID]", "window.SRWPS"},
-				Why: "wps hall/shooter lookup must keep its own plugin id and SRWPS API",
+				Why: "wps Masterdisplay/shooter lookup must keep its own plugin id and SRWPS API",
 			}, {
 				Rel: []string{"static", "wps.js"},
 				Has: []string{"/api/wettkampf", "wpsDice", "wpsCategory"},
@@ -164,7 +164,7 @@ func Catalog() []Scenario {
 				{
 					Rel: []string{"plugins", "tannebaum-einzel", "view.js"},
 					Has: []string{"tb-trees-gallery", "SRPluginViews['tannebaum-einzel']", "tb-compact-layout"},
-					Why: "hall must show every stand's tree at equal size",
+					Why: "Masterdisplay must show every stand's tree at equal size",
 				},
 				{
 					Rel:    []string{"plugins", "tannebaum-einzel", "theme.css"},
@@ -252,7 +252,7 @@ func Catalog() []Scenario {
 			UI: []FileCheck{{
 				Rel: []string{"plugins", "analyse", "view.js"},
 				Has: []string{"const PLUGIN_ID = 'analyse'", "SRPluginViews[PLUGIN_ID]", "analyse-select", "renderClassicRangeView", "pickDefaultId", "sessionResultLive"},
-				Why: "Analyse hall must register as a shared display, reuse Classic Range paint, and keep frozen starts selectable",
+				Why: "Analyse Masterdisplay must register as a shared display, reuse Classic Range paint, and keep frozen starts selectable",
 			}},
 		},
 		{
@@ -275,7 +275,7 @@ func Catalog() []Scenario {
 				{
 					Rel: []string{"static", "master.js"},
 					Has: []string{"=== 'munitionstest'", "surface: 'master'"},
-					Why: "the hall must mount one master list while each range keeps its own session",
+					Why: "the Masterdisplay must mount one master list while each range keeps its own session",
 				},
 			},
 		},
@@ -293,7 +293,7 @@ func conceptScenario(id, pluginID string, play func(*testing.T, *Host)) Scenario
 		UI: []FileCheck{{
 			Rel: []string{"plugins", pluginID, "view.js"},
 			Has: []string{"const PLUGIN_ID = '" + pluginID + "'", "SRPluginViews[PLUGIN_ID]", "classList.add('shared-master-host')", "compact-layout"},
-			Why: pluginID + " hall paint must keep the shared host class and current plugin id",
+			Why: pluginID + " Masterdisplay paint must keep the shared host class and current plugin id",
 		}},
 	}
 }

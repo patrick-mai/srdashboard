@@ -9,7 +9,7 @@ import (
 )
 
 // Plugin ids must match folder names, manifest ids, view.js registration, and
-// the hall shell. A mismatch after a rename leaves SRPluginViews[id] undefined
+// the Masterdisplay shell. A mismatch after a rename leaves SRPluginViews[id] undefined
 // and the shared host blank.
 
 type pluginManifestAttrs struct {
@@ -56,11 +56,11 @@ func TestEveryPluginIdMatchesFolderManifestAndView(t *testing.T) {
 			strings.Contains(view, "PLUGIN_ID = '"+id+"'") ||
 			strings.Contains(view, `PLUGIN_ID = "`+id+`"`)
 		if !registers {
-			t.Errorf("%s: view.js does not register SRPluginViews for %q — hall/shooter would show JSON fallback", id, id)
+			t.Errorf("%s: view.js does not register SRPluginViews for %q — Masterdisplay/shooter would show JSON fallback", id, id)
 		}
 		if man.Mode == "shared" {
 			mustContain(t, master, "id === '"+id+"'",
-				id+" must appear in master.js shared-plugin / start-button wiring or the hall stays on the classic grid")
+				id+" must appear in master.js shared-plugin / start-button wiring or the Masterdisplay stays on the classic grid")
 		}
 	}
 	want := []string{
@@ -89,7 +89,7 @@ func TestEveryPluginIdMatchesFolderManifestAndView(t *testing.T) {
 
 func TestPluginViewScriptsAvoidTopLevelLexicalBindings(t *testing.T) {
 	// Classic <script> tags share the window scope. A second insert of the same
-	// view.js (hall lanes racing ensureViewScript) throws
+	// view.js (Masterdisplay lanes racing ensureViewScript) throws
 	// "Identifier 'PLUGIN_ID' has already been declared" unless the file is an IIFE.
 	pluginsDir := filepath.Join(staticRoot(t), "..", "plugins")
 	entries, err := os.ReadDir(pluginsDir)
@@ -121,7 +121,7 @@ func TestPluginViewScriptsAvoidTopLevelLexicalBindings(t *testing.T) {
 func TestPluginShellDedupesInFlightViewLoads(t *testing.T) {
 	js := readRepoFile(t, "static", "plugin-shell.js")
 	mustContain(t, js, "loadingScripts[pluginId]",
-		"parallel hall mounts must share one in-flight view.js load")
+		"parallel Masterdisplay mounts must share one in-flight view.js load")
 }
 
 func TestAutorennenCircuitAssetsMatchViewMap(t *testing.T) {

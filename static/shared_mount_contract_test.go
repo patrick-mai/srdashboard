@@ -32,6 +32,46 @@ func readRepoFile(t *testing.T, parts ...string) string {
 	return string(b)
 }
 
+// targetCoreFiles lists static/target-core*.js with target-core.js first.
+func targetCoreFiles(t *testing.T) []string {
+	t.Helper()
+	root := staticRoot(t)
+	matches, err := filepath.Glob(filepath.Join(root, "target-core*.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := filepath.Join(root, "target-core.js")
+	out := []string{}
+	for _, m := range matches {
+		if m == base {
+			out = append([]string{m}, out...)
+		} else {
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 || out[0] != base {
+		t.Fatal("static/target-core.js missing")
+	}
+	return out
+}
+
+// readTargetCore concatenates every static/target-core*.js module (classic
+// scripts sharing one global scope), so contract assertions do not care which
+// module a symbol lives in.
+func readTargetCore(t *testing.T) string {
+	t.Helper()
+	var sb strings.Builder
+	for _, path := range targetCoreFiles(t) {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		sb.Write(b)
+		sb.WriteString("\n")
+	}
+	return sb.String()
+}
+
 func mustContain(t *testing.T, body, want, why string) {
 	t.Helper()
 	if !strings.Contains(body, want) {
@@ -76,7 +116,7 @@ func TestFoxPreservesSharedHostClassAndMasterLayout(t *testing.T) {
 	mustContain(t, js, "foxPaintStale",
 		"stale async fox paints must bail after await")
 	mustContain(t, js, "fox-master-layout",
-		"master skeleton must exist for hall overview")
+		"master skeleton must exist for Masterdisplay overview")
 	// Scheibe column must precede chase column (same as shooter / Autorennen / classic).
 	masterIdx := strings.Index(js, "fox-master-layout")
 	if masterIdx < 0 {
@@ -113,7 +153,7 @@ func TestFoxHostCSSFillsSharedSurface(t *testing.T) {
 func TestSharedViewModelUsesMasterRangeNum(t *testing.T) {
 	js := readRepoFile(t, "static", "master.js")
 	mustContain(t, js, "rangeNum: 0",
-		"shared VM must not pass a lane id or fox paints shooter layout on the hall screen")
+		"shared VM must not pass a lane id or fox paints shooter layout on the Masterdisplay screen")
 }
 
 func TestNewSharedGamesPreserveHostClassAndLayout(t *testing.T) {
@@ -149,7 +189,7 @@ func TestNewSharedGamesPreserveHostClassAndLayout(t *testing.T) {
 		mustContain(t, js, g.staleFn,
 			g.id+" stale async paints must bail after await")
 		mustContain(t, js, g.prefix+"-master-layout",
-			g.id+" master skeleton must exist for hall overview")
+			g.id+" master skeleton must exist for Masterdisplay overview")
 		masterIdx := strings.Index(js, g.prefix+"-master-layout")
 		if masterIdx < 0 {
 			t.Fatalf("%s master layout missing", g.id)
@@ -169,7 +209,7 @@ func TestNewSharedGamesPreserveHostClassAndLayout(t *testing.T) {
 		mustContain(t, master, g.startLabel,
 			g.id+" start button label")
 		mustContain(t, js, g.prefix+"-compact-layout",
-			g.id+" compact hall skeleton must exist")
+			g.id+" compact Masterdisplay skeleton must exist")
 		mustContain(t, js, "isCompact ? '' : '<div class=\""+g.prefix+"-scheibe-wrap\"",
 			g.id+" compact skeleton must omit the target disc")
 		mustContain(t, css, g.prefix+"-compact-layout ."+g.prefix+"-main",
@@ -183,21 +223,21 @@ func TestAutorennenPreservesSharedHostClassAndLayout(t *testing.T) {
 	style := readRepoFile(t, "static", "style.css")
 	master := readRepoFile(t, "static", "master.js")
 	mustContain(t, js, "window.SRPluginViews['autorennen']",
-		"hall/shooter paint looks up SRPluginViews[pluginId]; a mismatched key leaves the surface blank")
+		"Masterdisplay/shooter paint looks up SRPluginViews[pluginId]; a mismatched key leaves the surface blank")
 	mustContain(t, js, "container.classList.add('shared-master-host')",
 		"shared host class must survive Autorennen paints so absolute fill CSS applies")
 	mustContain(t, js, "container._sharedReady = true",
 		"Autorennen master must opt into in-place live updates")
 	mustContain(t, js, "ar-master-layout",
-		"master skeleton must exist for hall overview")
+		"master skeleton must exist for Masterdisplay overview")
 	mustNotContain(t, js, "container.className = 'range-plugin-view autorennen-view",
-		"assigning className on the shared host drops shared-master-host and blanks the hall")
+		"assigning className on the shared host drops shared-master-host and blanks the Masterdisplay")
 	mustContain(t, css, "#shared-master-host.autorennen-view",
 		"host itself carries .autorennen-view; child-only selector left the track unfilled")
 	mustContain(t, style, "#shared-master-host.autorennen-view",
 		"shared host must stay opaque under Autorennen so the classic grid cannot ghost through")
 	mustContain(t, master, "id === 'autorennen'",
-		"isSharedPlugin fallback / start-button wiring must use the new id or the hall stays on the range grid")
+		"isSharedPlugin fallback / start-button wiring must use the new id or the Masterdisplay stays on the range grid")
 	mustContain(t, master, "Rennen starten",
 		"Autorennen start button label")
 	mustNotContain(t, css, "max-height: 22%",
@@ -221,13 +261,13 @@ func TestFoxScheibeKeepsRoundRings(t *testing.T) {
 	}
 }
 
-func TestZehnerBingoHallUsesFillGrid(t *testing.T) {
+func TestZehnerBingoMasterdisplayUsesFillGrid(t *testing.T) {
 	js := readRepoFile(t, "plugins", "zehner-bingo", "view.js")
 	css := readRepoFile(t, "plugins", "zehner-bingo", "theme.css")
 	mustContain(t, js, "zb-cards-' + cardsCols(ordered.length)",
 		"card grid column count must follow seated players (6 → 3×2)")
 	mustContain(t, css, ".zb-cards-3",
-		"6-stand halls use a 3-column card grid")
+		"6-stand Masterdisplays use a 3-column card grid")
 	mustNotContain(t, css, "minmax(150px",
 		"150px auto-fit left bingo cards small in the leftover board column")
 }
@@ -248,7 +288,7 @@ func TestSharedGamesFillLeftoverBoardColumn(t *testing.T) {
 		mustContain(t, js, "function cardsCols",
 			g.dir+" must pick grid columns from seated stands (6 → 3×2)")
 		mustContain(t, css, "."+g.pfx+"-cards-3",
-			g.dir+" 6-stand hall must use a 3-column tile grid")
+			g.dir+" 6-stand Masterdisplay must use a 3-column tile grid")
 		mustContain(t, css, "minmax(0, 1.45fr)",
 			g.dir+" board column must get the leftover width")
 		mustContain(t, css, "minmax(12.5rem, 13.75rem)",
@@ -267,11 +307,11 @@ func TestSharedGamesFillLeftoverBoardColumn(t *testing.T) {
 		"height:auto on the citadel SVG left the path small in the leftover column")
 }
 
-func TestTannebaumEinzelHallShowsEqualTrees(t *testing.T) {
+func TestTannebaumEinzelMasterdisplayShowsEqualTrees(t *testing.T) {
 	js := readRepoFile(t, "plugins", "tannebaum-einzel", "view.js")
 	css := readRepoFile(t, "plugins", "tannebaum-einzel", "theme.css")
 	mustContain(t, js, "tb-trees-gallery",
-		"hall must paint every stand's tree at equal size instead of a clipped mini row")
+		"Masterdisplay must paint every stand's tree at equal size instead of a clipped mini row")
 	mustContain(t, css, "minmax(0, 1.45fr)",
 		"team and shooter tree columns must get more than half of .tb-main")
 	mustNotContain(t, css, "max-height: 36%",
@@ -286,19 +326,19 @@ func TestLudoViewHonorsBoardArms(t *testing.T) {
 		"2-player matches send boardArms=4; ignoring it draws a 2-point star with almost no fields")
 }
 
-func TestCompactHallIsADedicatedView(t *testing.T) {
+func TestCompactMasterdisplayIsADedicatedView(t *testing.T) {
 	app := readRepoFile(t, "static", "app.js")
 	master := readRepoFile(t, "static", "master.js")
 	mustContain(t, app, "/^\\/compact\\/?$/",
 		"pathname /compact must resolve as display compact like /1 is shooter")
 	mustContain(t, app, "qDisplay === 'compact'",
-		"?display=compact must resolve the compact hall")
+		"?display=compact must resolve the compact Masterdisplay")
 	mustContain(t, master, "btn-compact-toggle",
 		"Compact lives next to Vollbild in the master menu")
 	mustContain(t, master, "location.assign(compactOn ? '/' : '/compact')",
 		"Compact loads /compact; it must not restyle the current master DOM")
 	css := readRepoFile(t, "static", "style.css")
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	mustContain(t, css, "body.compact-display .range-plugin-view.crc-view .range-target",
 		"Compact must hide Condensed Scheiben, not leave thumbnail discs in empty bands")
 	mustContain(t, css, "body.compact-display .range-plugin-view.classic-range-view .range-target",
@@ -315,7 +355,7 @@ func TestWpsRouteAndPluginContracts(t *testing.T) {
 	plugin := readRepoFile(t, "plugins", "wps", "view.js")
 	theme := readRepoFile(t, "plugins", "wps", "theme.css")
 	master := readRepoFile(t, "static", "master.js")
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 
 	mustContain(t, app, "/^\\/wps\\/?$/",
 		"pathname /wps must resolve as the WPS results desk")
@@ -332,23 +372,23 @@ func TestWpsRouteAndPluginContracts(t *testing.T) {
 	mustContain(t, wpsCSS, "wps-flake",
 		"WPS page must ship sporadic snowfall styling")
 	mustContain(t, plugin, "const PLUGIN_ID = 'wps'",
-		"WPS hall plugin must keep its own plugin id")
+		"WPS Masterdisplay plugin must keep its own plugin id")
 	mustContain(t, plugin, "window.SRWPS",
 		"master/target-core paint WPS via SRWPS like Condensed via SRClassicRangeCondensed")
-	mustContain(t, theme, "wps-hall-snow",
-		"WPS hall theme must include snowfall chrome")
-	mustContain(t, theme, "body.wps-hall",
-		"WPS hall theme must style the master range view, not only /wps")
+	mustContain(t, theme, "wps-masterdisplay-snow",
+		"WPS Masterdisplay theme must include snowfall chrome")
+	mustContain(t, theme, "body.wps-masterdisplay",
+		"WPS Masterdisplay theme must style the master range view, not only /wps")
 	mustContain(t, theme, "wps-santa-flyby",
-		"WPS hall theme must animate occasional Santa flybys")
+		"WPS Masterdisplay theme must animate occasional Santa flybys")
 	mustContain(t, plugin, "spawnSantaFlyby",
-		"WPS hall must occasionally send Santa across the range view")
+		"WPS Masterdisplay must occasionally send Santa across the range view")
 	mustContain(t, plugin, "wps-ornament",
-		"WPS hall snow must mix Christmas ornaments with flakes")
+		"WPS Masterdisplay snow must mix Christmas ornaments with flakes")
 	mustContain(t, master, "id === 'wps'",
-		"master must treat wps as an inline condensed-style hall plugin")
-	mustContain(t, master, "syncWpsHallChrome",
-		"master must keep WPS Christmas chrome on the range hall view")
+		"master must treat wps as an inline condensed-style Masterdisplay plugin")
+	mustContain(t, master, "syncWpsMasterdisplayChrome",
+		"master must keep WPS Christmas chrome on the range Masterdisplay view")
 	mustContain(t, core, "window.SRWPS",
 		"target-core must paint WPS headers/wettkampf through SRWPS")
 }
@@ -356,7 +396,7 @@ func TestWpsRouteAndPluginContracts(t *testing.T) {
 func TestFoxAndTannebaumCompactOmitScheibe(t *testing.T) {
 	fox := readRepoFile(t, "plugins", "fox-on-the-run", "view.js")
 	mustContain(t, fox, "fox-compact-layout",
-		"fox compact hall skeleton must exist")
+		"fox compact Masterdisplay skeleton must exist")
 	mustContain(t, fox, "compact ? '' : '<div class=\"fox-scheibe-wrap\"",
 		"fox compact must omit the target disc")
 	css := readRepoFile(t, "plugins", "fox-on-the-run", "theme.css")
@@ -367,7 +407,7 @@ func TestFoxAndTannebaumCompactOmitScheibe(t *testing.T) {
 		js := readRepoFile(t, "plugins", dir, "view.js")
 		tbCSS := readRepoFile(t, "plugins", dir, "theme.css")
 		mustContain(t, js, "tb-compact-layout",
-			dir+" compact hall skeleton must exist")
+			dir+" compact Masterdisplay skeleton must exist")
 		mustContain(t, js, "isCompact ? '' : '<div class=\"tb-scheibe-wrap\"",
 			dir+" compact must omit the target disc")
 		mustContain(t, tbCSS, ".tb-compact-layout .tb-main",
@@ -376,35 +416,35 @@ func TestFoxAndTannebaumCompactOmitScheibe(t *testing.T) {
 }
 
 func TestClassicCondensedHeaderSwitchDoesNotMixChrome(t *testing.T) {
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	master := readRepoFile(t, "static", "master.js")
 	crc := readRepoFile(t, "plugins", "classic-range-condensed", "view.js")
 	classic := readRepoFile(t, "plugins", "classic-range", "view.js")
 
-	mustContain(t, core, "function setHallPluginId",
-		"header paint must know which hall plugin is active, not only the crc-panel class")
-	mustContain(t, core, "function isCondensedHallPlugin",
-		"Classic QR/chip/title chrome must not paint while Condensed or WPS is the hall plugin")
+	mustContain(t, core, "function setMasterdisplayPluginId",
+		"header paint must know which Masterdisplay plugin is active, not only the crc-panel class")
+	mustContain(t, core, "function isCondensedMasterdisplayPlugin",
+		"Classic QR/chip/title chrome must not paint while Condensed or WPS is the Masterdisplay plugin")
 	mustContain(t, core, "id === 'classic-range-condensed' || id === 'wps'",
-		"Condensed and WPS share the compact hall chrome path")
+		"Condensed and WPS share the compact Masterdisplay chrome path")
 	mustContain(t, core, "delete header._crcHtml",
 		"Classic header rebuild must drop the Condensed HTML cache or the next fill skips")
 	mustContain(t, core, `header.querySelector('.crc-header-line')`,
 		"switching back to Classic must wipe the Condensed header line, not reuse it")
-	mustContain(t, master, "core.setHallPluginId(id || '')",
-		"activate must set the hall plugin id before live frames paint mixed headers")
+	mustContain(t, master, "core.setMasterdisplayPluginId(id || '')",
+		"activate must set the Masterdisplay plugin id before live frames paint mixed headers")
 	mustContain(t, crc, "header.querySelector('.range-header-top')",
 		"Condensed must treat a Classic header (QR/chip) as stale even when _crcHtml matches")
 	mustContain(t, crc, "return ensureTargetRegistry(assetsBase).then",
 		"plugin-shell must await Condensed paint or some lanes keep Classic headers")
-	mustContain(t, crc, "if (hall && hall !== PLUGIN_ID) return",
+	mustContain(t, crc, "if (masterdisplay && masterdisplay !== PLUGIN_ID) return",
 		"a late Condensed paint after switching back to Classic must not rewrite the header")
 	mustContain(t, classic, "return ensureClassicTargetRegistry(assetsBase).then(paint)",
 		"plugin-shell must await Classic paint the same way as Condensed")
 }
 
-func TestHallDisciplineOverrideMenu(t *testing.T) {
-	core := readRepoFile(t, "static", "target-core.js")
+func TestMasterdisplayDisciplineOverrideMenu(t *testing.T) {
+	core := readTargetCore(t)
 	crc := readRepoFile(t, "plugins", "classic-range-condensed", "view.js")
 	crcCSS := readRepoFile(t, "plugins", "classic-range-condensed", "theme.css")
 	css := readRepoFile(t, "static", "style.css")
@@ -414,7 +454,7 @@ func TestHallDisciplineOverrideMenu(t *testing.T) {
 	mustContain(t, core, "id: 'lpa'",
 		"LP Auflage is a first-class program, not a LG-only special case")
 	mustContain(t, core, `id = 'range-disc-menu'`,
-		"one overlay menu serves both hall boards")
+		"one overlay menu serves both Masterdisplay boards")
 	mustContain(t, core, `type="radio" name="range-disc-program" value="auto"`,
 		"the menu must offer Automatisch")
 	mustContain(t, core, "function applyDisciplineOverride",
@@ -428,7 +468,7 @@ func TestHallDisciplineOverrideMenu(t *testing.T) {
 	mustContain(t, core, "function parseShotCountLabel",
 		"chip counts come from OpticScore MenuItem text (LG20/40, LGA30, LP40, LPA30, KK 3x20)")
 	mustContain(t, core, "unbegrenzt",
-		"unbegrenzt is a 100-shot hall program, not OpticScore's 1000-shot open end")
+		"unbegrenzt is a 100-shot Masterdisplay program, not OpticScore's 1000-shot open end")
 	mustContain(t, core, "disc.indexOf('LP') === 0",
 		"DiscType LPA/LGA/KKA from UDP must select the family, not only LG/LP/KK")
 	mustContain(t, core, "function formatOpticScoreDiscipline",
@@ -452,7 +492,7 @@ func TestHallDisciplineOverrideMenu(t *testing.T) {
 	mustContain(t, crc, "const decimal = effectiveDecimal(rangeData)",
 		"Summe / HR / Serien follow the chip")
 	mustContain(t, crc, "canEditWettkampf()",
-		"public hall must not toggle the program; only the control display")
+		"public Masterdisplay must not toggle the program; only the control display")
 	mustNotContain(t, crc, "function openScoreModeMenu",
 		"Ganz/Dezimal radios were replaced by the discipline override")
 	mustNotContain(t, crc, "crc-score-mode",
@@ -467,7 +507,7 @@ func TestHallDisciplineOverrideMenu(t *testing.T) {
 		"Classic discipline control must look like the header label")
 }
 
-func TestHallDisciplineTargetsSettings(t *testing.T) {
+func TestMasterdisplayDisciplineTargetsSettings(t *testing.T) {
 	classic := readRepoFile(t, "plugins", "classic-range", "config-schema.json")
 	crc := readRepoFile(t, "plugins", "classic-range-condensed", "config-schema.json")
 	editor := readRepoFile(t, "static", "config-editor.js")
@@ -485,9 +525,9 @@ func TestHallDisciplineTargetsSettings(t *testing.T) {
 	mustContain(t, editor, "data-family",
 		"saving expands family aliases (LG + Luftgewehr, …)")
 	mustContain(t, editor, "Luftgewehr (LG)",
-		"settings labels are the three hall families")
+		"settings labels are the three Masterdisplay families")
 	mustContain(t, editor, "Luftpistole (LP)",
-		"LP is its own family, including Auflage on the hall chip")
+		"LP is its own family, including Auflage on the Masterdisplay chip")
 	mustContain(t, editor, "Kleinkaliber (KK)",
 		"KK 3-Stellung stays a KK settings choice, not a fourth family")
 	mustContain(t, editor, "smallbore_50m_3p",
@@ -507,7 +547,7 @@ func TestClassicCondensedFooterHochrechnungUsesPrediction(t *testing.T) {
 }
 
 func TestShotTraceFocusReplaysArchivedAimPath(t *testing.T) {
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	css := readRepoFile(t, "static", "style.css")
 	mustContain(t, core, "function wireShotTraceFocus",
 		"scheibe shots must accept hover/click to show a prior Zielweg")
@@ -534,7 +574,7 @@ func TestShotTraceFocusReplaysArchivedAimPath(t *testing.T) {
 func TestClassicCondensedCurrentShotColorByValue(t *testing.T) {
 	crc := readRepoFile(t, "plugins", "classic-range-condensed", "view.js")
 	css := readRepoFile(t, "plugins", "classic-range-condensed", "theme.css")
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 
 	mustContain(t, core, "data-dec-value",
 		"shot circles must expose DecValue so Condensed can color the current pellet")
@@ -563,7 +603,7 @@ func TestClassicCondensedCurrentShotColorByValue(t *testing.T) {
 }
 
 func TestClassicCondensedWettkampfTileSlot(t *testing.T) {
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	master := readRepoFile(t, "static", "master.js")
 	crc := readRepoFile(t, "plugins", "classic-range-condensed", "view.js")
 	css := readRepoFile(t, "plugins", "classic-range-condensed", "theme.css")
@@ -583,7 +623,7 @@ func TestClassicCondensedWettkampfTileSlot(t *testing.T) {
 	mustContain(t, core, "grid.classList.toggle('has-wettkampf', !!wk)",
 		"Wettkampf must not count as a 7th Bahn cell in applyLayout")
 	mustContain(t, core, `wk.style.gridRow = '1 / -1'`,
-		"Wettkampf sits in an extra right-hand column spanning the hall rows")
+		"Wettkampf sits in an extra right-hand column spanning the Masterdisplay rows")
 	mustContain(t, core, "function packRangeColumns",
 		"hidden idle Bahnen must not leave empty 3+1 holes beside Wettkampf")
 	mustContain(t, core, "5 live must be 3+2, not 1×5 just to avoid one hole",
@@ -634,7 +674,7 @@ func TestAnalysePluginSelectsSessionResults(t *testing.T) {
 	js := readRepoFile(t, "plugins", "analyse", "view.js")
 	css := readRepoFile(t, "plugins", "analyse", "theme.css")
 	master := readRepoFile(t, "static", "master.js")
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	mustContain(t, js, "analyse-select",
 		"Analyse needs a session-result selector, not a live Bahn grid")
 	mustContain(t, js, "renderClassicRangeView",
@@ -644,7 +684,7 @@ func TestAnalysePluginSelectsSessionResults(t *testing.T) {
 	mustContain(t, css, ".analyse-layout",
 		"one result fills the shared host")
 	mustContain(t, master, "id === 'analyse'",
-		"Analyse is shared or the hall stays on the range grid")
+		"Analyse is shared or the Masterdisplay stays on the range grid")
 	mustContain(t, master, "function isDisplayPlugin",
 		"Analyse must not show game Start on the side rail")
 	mustContain(t, core, "sessionResultId",
@@ -664,11 +704,11 @@ func TestAnalysePluginSelectsSessionResults(t *testing.T) {
 	mustContain(t, core, "overlapWarmup",
 		"all-shots view draws Probe shots overlapping the match group")
 	mustContain(t, core, "isAnalyseMount",
-		"the all-shots switch belongs to Analyse, not the hall series footer")
+		"the all-shots switch belongs to Analyse, not the Masterdisplay series footer")
 }
 
 func TestTargetWheelZoomIsProportional(t *testing.T) {
-	core := readRepoFile(t, "static", "target-core.js")
+	core := readTargetCore(t)
 	css := readRepoFile(t, "static", "style.css")
 	mustNotContain(t, core, "e.deltaY > 0 ? 1.12",
 		"wheel zoom must not jump a fixed 12% per event (Analyse / Classic / Condensed)")

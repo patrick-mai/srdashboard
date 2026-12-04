@@ -164,7 +164,7 @@ function shotCountFromLabel(label) {
   return n >= 1000 ? 100 : n;
 }
 
-/** Hall abbreviations: LG20/LG40, LGA30, LP40, LPA30, KK… — count from the UDP program. */
+/** Masterdisplay abbreviations: LG20/LG40, LGA30, LP40, LPA30, KK… — count from the UDP program. */
 function disciplineAbbrev(rangeData) {
   const core = window.SRCore;
   if (core && typeof core.formatDisciplineChip === 'function') {
@@ -195,7 +195,7 @@ function disciplineAbbrev(rangeData) {
   return n > 0 ? code + String(n) : code;
 }
 
-/** Dark hall colors; hashed from club, or from Mannschaft when a club fields more than one team. */
+/** Dark Masterdisplay colors; hashed from club, or from Mannschaft when a club fields more than one team. */
 const CRC_HEADER_COLORS = [
   '#3d5c4a',
   '#3d4a5c',
@@ -356,8 +356,8 @@ function shooterTipHtml(rangeData) {
 
 function fillCondensedHeader(header, rangeData) {
   if (!header || !rangeData) return;
-  const hall = window.SRCore && window.SRCore.getHallPluginId && window.SRCore.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = window.SRCore && window.SRCore.getMasterdisplayPluginId && window.SRCore.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
   const core = window.SRCore;
   const num = rangeData.rangeNum;
   const name = rangeData.shooterName || ('Stand ' + num + ' – kein Schütze');
@@ -401,8 +401,8 @@ function fillCondensedHeader(header, rangeData) {
 function renderCondensedView(container, rangeData) {
   const core = window.SRCore;
   if (!core || !container || !rangeData) return;
-  const hall = core.getHallPluginId && core.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = core.getMasterdisplayPluginId && core.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
 
   if (
     container.querySelector('.ar-master-layout, .ar-shooter-layout, .plugin-fallback, .plugin-error') ||
@@ -531,8 +531,8 @@ function promoteLastShot(targetEl, rangeData) {
 function paint(container, viewModel, assetsBase) {
   const core = window.SRCore;
   if (!core || !container) return;
-  const hall = core.getHallPluginId && core.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = core.getMasterdisplayPluginId && core.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
 
   if (typeof core.setTargetAssetBase === 'function' && assetsBase) {
     core.setTargetAssetBase(assetsBase);
@@ -761,8 +761,8 @@ function fillWettkampfHeader(header) {
 }
 
 function paintWettkampf(container, header, model, live) {
-  const hall = window.SRCore && window.SRCore.getHallPluginId && window.SRCore.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = window.SRCore && window.SRCore.getMasterdisplayPluginId && window.SRCore.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
   if (!container) return;
   fillWettkampfHeader(header);
   container.className = 'range-plugin-view crc-wettkampf-view';

@@ -3,6 +3,7 @@ package tannebaum
 import (
 	"testing"
 
+	"srdashboard/host/games/gameutil"
 	"srdashboard/host/logicapi"
 	"srdashboard/state"
 )
@@ -77,7 +78,7 @@ func TestEinzelOwnStrikeAndWin(t *testing.T) {
 	if c == nil || !c.Finished {
 		t.Fatalf("expected r1 finished, contender remaining=%d stageA=%v", totalRemaining(c), c.Stages[StageA])
 	}
-	if gs.WinnerID != "r1" || gs.Phase != PhaseFinished {
+	if gs.WinnerID != "r1" || gs.Phase != gameutil.PhaseFinished {
 		t.Fatalf("winner=%s phase=%s", gs.WinnerID, gs.Phase)
 	}
 }

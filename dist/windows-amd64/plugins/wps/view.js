@@ -164,7 +164,7 @@ function shotCountFromLabel(label) {
   return n >= 1000 ? 100 : n;
 }
 
-/** Hall abbreviations: LG20/LG40, LGA30, LP40, LPA30, KK… — count from the UDP program. */
+/** Masterdisplay abbreviations: LG20/LG40, LGA30, LP40, LPA30, KK… — count from the UDP program. */
 function disciplineAbbrev(rangeData) {
   const core = window.SRCore;
   if (core && typeof core.formatDisciplineChip === 'function') {
@@ -195,7 +195,7 @@ function disciplineAbbrev(rangeData) {
   return n > 0 ? code + String(n) : code;
 }
 
-/** Dark hall colors; hashed from club, or from Mannschaft when a club fields more than one team. */
+/** Dark Masterdisplay colors; hashed from club, or from Mannschaft when a club fields more than one team. */
 const CRC_HEADER_COLORS = [
   '#3d5c4a',
   '#3d4a5c',
@@ -356,8 +356,8 @@ function shooterTipHtml(rangeData) {
 
 function fillCondensedHeader(header, rangeData) {
   if (!header || !rangeData) return;
-  const hall = window.SRCore && window.SRCore.getHallPluginId && window.SRCore.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = window.SRCore && window.SRCore.getMasterdisplayPluginId && window.SRCore.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
   const core = window.SRCore;
   const num = rangeData.rangeNum;
   const name = rangeData.shooterName || ('Stand ' + num + ' – kein Schütze');
@@ -401,8 +401,8 @@ function fillCondensedHeader(header, rangeData) {
 function renderCondensedView(container, rangeData) {
   const core = window.SRCore;
   if (!core || !container || !rangeData) return;
-  const hall = core.getHallPluginId && core.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = core.getMasterdisplayPluginId && core.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
 
   if (
     container.querySelector('.ar-master-layout, .ar-shooter-layout, .plugin-fallback, .plugin-error') ||
@@ -531,8 +531,8 @@ function promoteLastShot(targetEl, rangeData) {
 function paint(container, viewModel, assetsBase) {
   const core = window.SRCore;
   if (!core || !container) return;
-  const hall = core.getHallPluginId && core.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = core.getMasterdisplayPluginId && core.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
 
   if (typeof core.setTargetAssetBase === 'function' && assetsBase) {
     core.setTargetAssetBase(assetsBase);
@@ -761,8 +761,8 @@ function fillWettkampfHeader(header) {
 }
 
 function paintWettkampf(container, header, model, live) {
-  const hall = window.SRCore && window.SRCore.getHallPluginId && window.SRCore.getHallPluginId();
-  if (hall && hall !== PLUGIN_ID) return;
+  const masterdisplay = window.SRCore && window.SRCore.getMasterdisplayPluginId && window.SRCore.getMasterdisplayPluginId();
+  if (masterdisplay && masterdisplay !== PLUGIN_ID) return;
   if (!container) return;
   fillWettkampfHeader(header);
   container.className = 'range-plugin-view crc-wettkampf-view';
@@ -1023,7 +1023,7 @@ function downloadWettkampfBericht(modal) {
   }
   const vorlage = (modal.querySelector('#crc-wk-vorlage') || {}).value || '';
   if (!vorlage) {
-    alert('Keine RWK-Vorlage. Lege eine PDF in plugins/wps.');
+    alert('Keine RWK-Vorlage. Lege eine PDF in plugins/classic-range-condensed.');
     return;
   }
   modal._rwkVorlage = vorlage;
@@ -1077,8 +1077,8 @@ function resetWettkampfModal() {
 
 const WPS_FALL_ORNAMENTS = ['🎄', '⭐', '🎁', '🔔', '❄️', '🦌', '✨', '🍪'];
 
-function clearHallFlybys(layer) {
-  const el = layer || document.getElementById('wps-hall-snow');
+function clearMasterdisplayFlybys(layer) {
+  const el = layer || document.getElementById('wps-masterdisplay-snow');
   if (!el) return;
   if (el._santaTimer) {
     clearTimeout(el._santaTimer);
@@ -1132,7 +1132,7 @@ function scheduleSantaFlyby(layer) {
   }, wait);
 }
 
-function ensureHallFlybys(layer) {
+function ensureMasterdisplayFlybys(layer) {
   if (!layer || layer.dataset.flybys === '1') return;
   layer.dataset.flybys = '1';
   // Erster Vorbeiflug erst nach einer Weile
@@ -1144,7 +1144,7 @@ function ensureHallFlybys(layer) {
   }, 90000 + Math.random() * 90000);
 }
 
-function buildHallSnowHtml() {
+function buildMasterdisplaySnowHtml() {
   let html = '';
   for (let i = 0; i < 6; i++) {
     const left = Math.round(Math.random() * 100);
@@ -1172,44 +1172,44 @@ function buildHallSnowHtml() {
   return html;
 }
 
-function ensureHallSnow() {
-  document.body.classList.add('wps-hall');
+function ensureMasterdisplaySnow() {
+  document.body.classList.add('wps-masterdisplay');
   if (document.body.classList.contains('wps-snow-off')) {
-    clearHallFlybys();
+    clearMasterdisplayFlybys();
     return;
   }
-  let layer = document.getElementById('wps-hall-snow');
+  let layer = document.getElementById('wps-masterdisplay-snow');
   if (!layer) {
     layer = document.createElement('div');
-    layer.id = 'wps-hall-snow';
-    layer.className = 'wps-hall-snow';
+    layer.id = 'wps-masterdisplay-snow';
+    layer.className = 'wps-masterdisplay-snow';
     layer.setAttribute('aria-hidden', 'true');
     document.body.appendChild(layer);
   }
   if (layer.dataset.fxVer !== 'calm-2') {
-    clearHallFlybys(layer);
-    layer.innerHTML = buildHallSnowHtml();
+    clearMasterdisplayFlybys(layer);
+    layer.innerHTML = buildMasterdisplaySnowHtml();
     layer.dataset.fxVer = 'calm-2';
   }
-  ensureHallFlybys(layer);
+  ensureMasterdisplayFlybys(layer);
 }
 
-function paintWithHallChrome(container, rangeData) {
-  ensureHallSnow();
+function paintWithMasterdisplayChrome(container, rangeData) {
+  ensureMasterdisplaySnow();
   return renderCondensedView(container, rangeData);
 }
 
 window.SRWPS = {
   fillHeader: fillCondensedHeader,
-  paint: paintWithHallChrome,
+  paint: paintWithMasterdisplayChrome,
   paintWettkampf: paintWettkampf,
-  ensureHallChrome: ensureHallSnow,
-  clearHallChrome: clearHallFlybys
+  ensureMasterdisplayChrome: ensureMasterdisplaySnow,
+  clearMasterdisplayChrome: clearMasterdisplayFlybys
 };
 
 window.SRPluginViews[PLUGIN_ID] = function render(container, viewModel, assetsBase) {
   return ensureTargetRegistry(assetsBase).then(function () {
-    ensureHallSnow();
+    ensureMasterdisplaySnow();
     paint(container, viewModel, assetsBase);
   });
 };

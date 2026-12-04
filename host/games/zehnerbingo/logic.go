@@ -247,7 +247,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 		if gs.WinnerRange == 0 {
 			gs.WinnerRange = p.RangeNum
 			gs.Phase = gameutil.PhaseFinished
-			gs.StatusLine = fmt.Sprintf("%s hat Bingo!", playerLabel(p))
+			gs.StatusLine = fmt.Sprintf("%s hat Bingo!", gameutil.PlayerLabel(p.ShooterName, p.RangeNum))
 			events = append(events, logicapi.PluginEvent{Type: "bingo", Data: map[string]any{
 				"rangeNum": p.RangeNum, "line": line,
 			}})
@@ -369,7 +369,7 @@ func playerVM(p *Player) map[string]any {
 		"rangeNum": p.RangeNum, "active": p.Active, "seated": p.Seated, "ready": p.Ready,
 		"shooterName": p.ShooterName, "discipline": p.Discipline, "color": p.Color,
 		"handicap": p.Handicap, "marked": p.Marked, "markedCount": markedN,
-		"bingoLine": p.BingoLine, "finished": p.Finished, "label": playerLabel(p),
+		"bingoLine": p.BingoLine, "finished": p.Finished, "label": gameutil.PlayerLabel(p.ShooterName, p.RangeNum),
 	}
 }
 
@@ -383,13 +383,6 @@ func shotVM(s ShotMark, gs *GameState) map[string]any {
 		"result": s.Result, "cell": s.Cell, "value": s.Value,
 		"x": s.X, "y": s.Y, "distance": s.Distance, "fullValue": s.FullValue, "color": color,
 	}
-}
-
-func playerLabel(p *Player) string {
-	if p.ShooterName != "" {
-		return p.ShooterName
-	}
-	return "Stand " + gameutil.Itoa(p.RangeNum)
 }
 
 func (gs *GameState) card() []float64 {
@@ -665,11 +658,7 @@ func (gs *GameState) openCompetitionField() {
 }
 
 func marshalState(gs *GameState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(gs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(gs)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
@@ -690,8 +679,7 @@ func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
 }
 
 func marshalWithEvents(gs *GameState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(gs)
-	return st, events, err
+	return gameutil.MarshalWithEvents(gs, events)
 }
 
 var _ logicapi.ExtendedLogic = (*Logic)(nil)

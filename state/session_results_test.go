@@ -176,7 +176,7 @@ func TestSessionArchive_UnbegrenztHundredThenNewStart(t *testing.T) {
 	}
 	live := ls.Snapshot()[0]
 	if live.ShotNumber != 1 || live.ResultID == oldID {
-		t.Fatalf("hall after 101 = %+v", live)
+		t.Fatalf("Masterdisplay after 101 = %+v", live)
 	}
 }
 

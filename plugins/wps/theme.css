@@ -1,4 +1,4 @@
-/* Classic Range Condensed — compact hall display (legacy OpticScore layout).
+/* Classic Range Condensed — compact Masterdisplay (legacy OpticScore layout).
  * Sized for 100% browser zoom to match the previous 125% zoom look. */
 .range-panel.crc-panel,
 .range-plugin-view.crc-view {
@@ -251,7 +251,7 @@ button.range-disc-toggle:focus-visible {
   color: #333;
 }
 
-/* Wettkampf summary tile — side column (3×2 + 1), not a third hall row */
+/* Wettkampf summary tile — side column (3×2 + 1), not a third Masterdisplay row */
 .range-panel.crc-wettkampf-panel {
   min-width: 0;
   min-height: 0;
@@ -536,16 +536,16 @@ button.range-disc-toggle:focus-visible {
   flex: 1;
 }
 
-/* Weihnachtsstimmung — dunkle Halle (überschreibt helles CRC-Grau) */
-body.wps-hall {
-  --wps-hall-gold: #d4af6a;
-  --wps-hall-pine: #14241e;
-  --wps-hall-pine-2: #1c3229;
-  --wps-hall-berry: #8f2d2d;
-  --wps-hall-cream: #f3ebe0;
-  --wps-hall-muted: #b7c4bc;
-  --wps-hall-panel: #15241f;
-  --wps-hall-line: rgba(212, 175, 106, 0.32);
+/* Weihnachtsstimmung — dunkles Masterdisplay (überschreibt helles CRC-Grau) */
+body.wps-masterdisplay {
+  --wps-masterdisplay-gold: #d4af6a;
+  --wps-masterdisplay-pine: #14241e;
+  --wps-masterdisplay-pine-2: #1c3229;
+  --wps-masterdisplay-berry: #8f2d2d;
+  --wps-masterdisplay-cream: #f3ebe0;
+  --wps-masterdisplay-muted: #b7c4bc;
+  --wps-masterdisplay-panel: #15241f;
+  --wps-masterdisplay-line: rgba(212, 175, 106, 0.32);
 
   /* Design-Tokens: Topbar/Menü mitziehen */
   --bg-0: #0b1411;
@@ -569,7 +569,7 @@ body.wps-hall {
   --target-mat-inner: rgba(28, 42, 36, 0.96);
   --target-mat-outer: rgba(12, 20, 17, 0.88);
 
-  color: var(--wps-hall-cream);
+  color: var(--wps-masterdisplay-cream);
   background:
     radial-gradient(1100px 480px at 12% -8%, rgba(143, 45, 45, 0.34), transparent 58%),
     radial-gradient(900px 420px at 92% 0%, rgba(212, 175, 106, 0.18), transparent 52%),
@@ -577,115 +577,115 @@ body.wps-hall {
     linear-gradient(165deg, #0b1411, #14241e 48%, #0e1a15) !important;
 }
 
-body.wps-hall::before {
+body.wps-masterdisplay::before {
   opacity: 0.025;
 }
 
-body.wps-hall #ranges-grid {
+body.wps-masterdisplay #ranges-grid {
   background: transparent;
 }
 
-body.wps-hall .range-panel.crc-panel {
-  background: var(--wps-hall-panel);
-  border-color: var(--wps-hall-line);
+body.wps-masterdisplay .range-panel.crc-panel {
+  background: var(--wps-masterdisplay-panel);
+  border-color: var(--wps-masterdisplay-line);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
 }
 
-body.wps-hall .range-panel.crc-panel .range-header.crc-header {
+body.wps-masterdisplay .range-panel.crc-panel .range-header.crc-header {
   /* ohne !important: Vereinsfarben per Inline-Style bleiben sichtbar */
   background: linear-gradient(95deg, #1a332b 0%, #3d2a22 72%, #5a2e2e 100%);
   border-bottom: 2px solid rgba(212, 175, 106, 0.45);
-  color: var(--wps-hall-cream);
+  color: var(--wps-masterdisplay-cream);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-body.wps-hall .range-panel.crc-panel .range-header.crc-header .crc-sep {
-  color: var(--wps-hall-gold);
+body.wps-masterdisplay .range-panel.crc-panel .range-header.crc-header .crc-sep {
+  color: var(--wps-masterdisplay-gold);
   opacity: 0.85;
 }
 
 /* Condensed-Innenflächen: weg vom hellen Grau */
-body.wps-hall .range-plugin-view.crc-view {
+body.wps-masterdisplay .range-plugin-view.crc-view {
   background: #101c18 !important;
 }
 
-body.wps-hall .range-plugin-view.crc-view .range-target {
+body.wps-masterdisplay .range-plugin-view.crc-view .range-target {
   background:
     radial-gradient(circle at 50% 42%, rgba(212, 175, 106, 0.08), transparent 58%),
     #15241e !important;
 }
 
-body.wps-hall .range-plugin-view.crc-view .crc-footer {
+body.wps-masterdisplay .range-plugin-view.crc-view .crc-footer {
   background: linear-gradient(180deg, #1c2e27, #14241e) !important;
-  color: var(--wps-hall-cream) !important;
+  color: var(--wps-masterdisplay-cream) !important;
   border-top: 1px solid rgba(212, 175, 106, 0.3) !important;
 }
 
-body.wps-hall .range-plugin-view.crc-view .crc-footer .crc-total,
-body.wps-hall .range-plugin-view.crc-view .crc-footer .crc-last-shot {
-  color: var(--wps-hall-gold);
+body.wps-masterdisplay .range-plugin-view.crc-view .crc-footer .crc-total,
+body.wps-masterdisplay .range-plugin-view.crc-view .crc-footer .crc-last-shot {
+  color: var(--wps-masterdisplay-gold);
 }
 
-body.wps-hall .range-plugin-view.crc-view .crc-footer.crc-footer-hit {
+body.wps-masterdisplay .range-plugin-view.crc-view .crc-footer.crc-footer-hit {
   background: linear-gradient(180deg, #5a2e2e, #3d221c) !important;
   color: #fff !important;
   border-top-color: rgba(212, 175, 106, 0.45) !important;
 }
 
-body.wps-hall .crc-view .target-shots-ring circle {
+body.wps-masterdisplay .crc-view .target-shots-ring circle {
   stroke: rgba(243, 235, 224, 0.35) !important;
 }
 
-body.wps-hall .crc-view .target-shots-ring circle.is-last,
-body.wps-hall .crc-view .target-shots > circle.crc-last-ring {
+body.wps-masterdisplay .crc-view .target-shots-ring circle.is-last,
+body.wps-masterdisplay .crc-view .target-shots > circle.crc-last-ring {
   stroke: rgba(243, 235, 224, 0.7) !important;
 }
 
-body.wps-hall .crc-view .classic-range-loading {
-  color: var(--wps-hall-muted);
+body.wps-masterdisplay .crc-view .classic-range-loading {
+  color: var(--wps-masterdisplay-muted);
 }
 
 /* Wettkampf-Kachel */
-body.wps-hall .range-plugin-view.crc-wettkampf-view {
+body.wps-masterdisplay .range-plugin-view.crc-wettkampf-view {
   background: #101c18 !important;
 }
 
-body.wps-hall .crc-wk-header {
+body.wps-masterdisplay .crc-wk-header {
   background: linear-gradient(95deg, #1a332b, #5a2e2e) !important;
 }
 
-body.wps-hall .crc-wk-empty {
-  color: var(--wps-hall-muted);
+body.wps-masterdisplay .crc-wk-empty {
+  color: var(--wps-masterdisplay-muted);
 }
 
-body.wps-hall .crc-wk-teams {
+body.wps-masterdisplay .crc-wk-teams {
   background: #0b1411;
 }
 
-body.wps-hall .crc-wk-team {
+body.wps-masterdisplay .crc-wk-team {
   background: #15241e;
 }
 
-body.wps-hall .crc-wk-scores {
+body.wps-masterdisplay .crc-wk-scores {
   background: #1a2b24;
-  color: var(--wps-hall-cream);
+  color: var(--wps-masterdisplay-cream);
 }
 
-body.wps-hall .crc-wk-members,
-body.wps-hall .crc-wk-extras {
-  color: var(--wps-hall-cream);
+body.wps-masterdisplay .crc-wk-members,
+body.wps-masterdisplay .crc-wk-extras {
+  color: var(--wps-masterdisplay-cream);
 }
 
-body.wps-hall .crc-wk-ms {
-  color: var(--wps-hall-muted);
+body.wps-masterdisplay .crc-wk-ms {
+  color: var(--wps-masterdisplay-muted);
 }
 
-body.wps-hall .crc-wk-mv,
-body.wps-hall .crc-wk-row strong {
-  color: var(--wps-hall-gold);
+body.wps-masterdisplay .crc-wk-mv,
+body.wps-masterdisplay .crc-wk-row strong {
+  color: var(--wps-masterdisplay-gold);
 }
 
-.wps-hall-snow {
+.wps-masterdisplay-snow {
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -693,7 +693,7 @@ body.wps-hall .crc-wk-row strong {
   z-index: 40;
 }
 
-.wps-hall-snow .wps-flake {
+.wps-masterdisplay-snow .wps-flake {
   position: absolute;
   top: -6%;
   width: var(--wps-size, 0.6em);
@@ -702,10 +702,10 @@ body.wps-hall .crc-wk-row strong {
   background: radial-gradient(circle at 30% 30%, #fff, rgba(255, 255, 255, 0.35));
   opacity: 0.34;
   filter: blur(0.2px);
-  animation: wps-hall-fall var(--wps-dur, 18s) linear var(--wps-delay, 0s) infinite;
+  animation: wps-masterdisplay-fall var(--wps-dur, 18s) linear var(--wps-delay, 0s) infinite;
 }
 
-.wps-hall-snow .wps-ornament {
+.wps-masterdisplay-snow .wps-ornament {
   position: absolute;
   top: -8%;
   font-size: var(--wps-size, 1.15em);
@@ -735,11 +735,11 @@ body.wps-hall .crc-wk-row strong {
   animation-name: wps-santa-across-rtl;
 }
 
-body.wps-snow-off .wps-hall-snow {
+body.wps-snow-off .wps-masterdisplay-snow {
   display: none;
 }
 
-@keyframes wps-hall-fall {
+@keyframes wps-masterdisplay-fall {
   0% {
     transform: translate3d(0, -8vh, 0);
     opacity: 0;

@@ -41,7 +41,7 @@ func faceByID(id string) faceSpec {
 
 // fitHalf is the half-span of the view in millimetres.
 // The tight view matches the tablet: at least ring 8, otherwise the trace plus 6 mm, never past ±100.
-// The full view is the scoring disk plus the same 4 mm pad the hall uses, also capped at ±100.
+// The full view is the scoring disk plus the same 4 mm pad the Masterdisplay uses, also capped at ±100.
 func fitHalf(face faceSpec, pts []point, full bool) float64 {
 	if full {
 		h := face.Outer() + 4

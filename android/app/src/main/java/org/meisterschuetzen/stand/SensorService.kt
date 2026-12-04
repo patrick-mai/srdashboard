@@ -16,7 +16,13 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import java.io.File
 import java.net.DatagramSocket
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class SensorService : Service() {
     private val usb by lazy { getSystemService(USB_SERVICE) as UsbManager }
@@ -38,14 +44,25 @@ class SensorService : Service() {
     private var loggedUdpError: String? = null
     private var udpSeenOk = false
     private var logFailNoted = false
+    private var scattPath: File? = null
+    private var scattGen = -1
+    private var scattPending: ByteArray? = null
+    private var scattTried = 0L
+    private var scattFailNoted = false
     private var cachedTargets: List<String> = listOf("255.255.255.255")
     private var targetsAt = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        StandLog.attach(this)
-        startInForeground()
+        try {
+            StandLog.attach(this)
+        } catch (_: Exception) {
+        }
+        if (!startInForeground()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (thread?.isAlive != true) {
             run = true
             thread = Thread(this::loop, "scatt-basic").also { it.start() }
@@ -67,36 +84,46 @@ class SensorService : Service() {
         super.onDestroy()
     }
 
-    private fun startInForeground() {
-        val channelId = "sensor"
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(channelId, "Basic-Sensor", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notification = Notification.Builder(this, channelId)
-            .setContentTitle("Stand")
-            .setContentText("SCATT Basic")
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
-        } else {
-            startForeground(1, notification)
-        }
-        if (wake == null) {
-            val lock = (getSystemService(POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "stand:basic")
-            lock.setReferenceCounted(false)
-            lock.acquire()
-            wake = lock
+    private fun startInForeground(): Boolean {
+        return try {
+            val channelId = "sensor"
+            if (Build.VERSION.SDK_INT >= 26) {
+                val channel = NotificationChannel(channelId, "SCATT-Sensor", NotificationManager.IMPORTANCE_LOW)
+                getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+            }
+            val open = PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val notification = Notification.Builder(this, channelId)
+                .setContentTitle("Stand")
+                .setContentText("SCATT Basic / Expert")
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentIntent(open)
+                .setOngoing(true)
+                .build()
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+            } else {
+                startForeground(1, notification)
+            }
+            if (wake == null) {
+                try {
+                    val lock = (getSystemService(POWER_SERVICE) as PowerManager)
+                        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "stand:basic")
+                    lock.setReferenceCounted(false)
+                    lock.acquire()
+                    wake = lock
+                } catch (e: Exception) {
+                    StandLog.log("WakeLock: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+            true
+        } catch (e: Exception) {
+            StandLog.log("Vordergrunddienst: ${e.message ?: e.javaClass.simpleName}")
+            false
         }
     }
 
@@ -139,17 +166,21 @@ class SensorService : Service() {
 
     private fun cycle(sender: DatagramSocket?) {
         val devices = attachedDevices()
-        val other = devices.firstOrNull {
-            it.vendorId == SensorIds.VID && it.productId != SensorIds.BASIC_PID
+        val expert = devices.firstOrNull {
+            it.vendorId == SensorIds.VID && SensorIds.classify(it.productId).isExpert
         }
         val dev = devices.firstOrNull {
             it.vendorId == SensorIds.VID && it.productId == SensorIds.BASIC_PID
         }
         if (dev == null) {
-            if (other == null) usbSeen = null
-            val msg = if (other != null) SensorIds.unsupported(other.productId) else "Sensor wird gesucht"
+            if (expert == null) usbSeen = null
+            val msg = if (expert != null) {
+                logDevice(expert)
+                ExpertSession(SensorIds.classify(expert.productId), expert.productId).arm()
+            } else {
+                "Sensor wird gesucht"
+            }
             SensorHub.set(msg)
-            if (other != null) logDevice(other)
             StandLog.log(msg, dropRepeat = true)
             sleep(400)
             return
@@ -186,6 +217,10 @@ class SensorService : Service() {
 
     private fun runSession(link: AndroidLink, sender: DatagramSocket?): Boolean {
         val session = Session(link) { StandLog.log(it) }
+        scattPath = null
+        scattGen = -1
+        scattPending = null
+        scattFailNoted = false
         var logMark = StandLog.latestId()
         val err = session.arm()
         if (err != null) {
@@ -213,6 +248,7 @@ class SensorService : Service() {
                     if (session.failed != null) {
                         StandLog.log("Sensor ausgesteckt")
                         SensorHub.set("Sensor ausgesteckt")
+                        saveScatt(session)
                         return true
                     }
                     byLength[io.data.size] = (byLength[io.data.size] ?: 0) + 1
@@ -230,6 +266,7 @@ class SensorService : Service() {
                 is Io.Gone -> {
                     StandLog.log("Sensor ausgesteckt")
                     SensorHub.set("Sensor ausgesteckt")
+                    saveScatt(session)
                     return true
                 }
                 else -> timeouts++
@@ -254,6 +291,7 @@ class SensorService : Service() {
             if (session.phase.isNotEmpty() && now >= nextSend) {
                 nextSend = now + 100
                 publish(sender, session)
+                saveScatt(session)
             }
             if (now >= nextLogUdp) {
                 nextLogUdp = now + LOG_UDP_INTERVAL_MS
@@ -274,7 +312,66 @@ class SensorService : Service() {
                 SensorHub.set(liveStatus(session.label(), session.lastX, session.lastY, packets, udpPhrase()))
             }
         }
+        saveScatt(session)
         return false
+    }
+
+    private fun saveScatt(session: Session) {
+        val gen = session.scattGeneration
+        if (gen != scattGen) {
+            val prefs = Prefs(this)
+            val sess = session.scattSession(prefs.stand) ?: return
+            val body = try {
+                ScattFile.write(sess)
+            } catch (e: Exception) {
+                StandLog.log("Scatt-Datei: ${e.message ?: e.javaClass.simpleName}")
+                return
+            }
+            val dir = File(getExternalFilesDir(null) ?: filesDir, "scatt")
+            if (!dir.isDirectory && !dir.mkdirs()) return
+            if (scattPath == null) {
+                val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(sess.started))
+                scattPath = File(dir, "$stamp-bahn${prefs.stand}${ScattFile.extension(sess.kind)}")
+            }
+            scattPath?.writeBytes(body)
+            scattPending = body
+            scattGen = gen
+        }
+        val pending = scattPending ?: return
+        val now = System.currentTimeMillis()
+        if (now - scattTried < 2000) return
+        scattTried = now
+        val prefs = Prefs(this)
+        val name = scattPath?.name ?: return
+        val why = postScatt(prefs.base, prefs.stand, name, pending)
+        if (why == null) {
+            scattPending = null
+            scattFailNoted = false
+            StandLog.log("Scatt-Datei gesendet $name")
+        } else if (!scattFailNoted) {
+            scattFailNoted = true
+            StandLog.log("Scatt-Datei nicht gesendet: $why")
+        }
+    }
+
+    private fun postScatt(base: String, range: Int, name: String, body: ByteArray): String? {
+        if (base.isEmpty()) return "keine Dashboard-Adresse"
+        val url = "$base/api/scatt?range=$range&name=${java.net.URLEncoder.encode(name, "UTF-8")}"
+        return try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 800
+                readTimeout = 800
+                doOutput = true
+                setRequestProperty("Content-Type", "application/octet-stream")
+            }
+            conn.outputStream.use { it.write(body) }
+            val code = conn.responseCode
+            conn.disconnect()
+            if (code == 200 || code == 204) null else "Status $code"
+        } catch (e: Exception) {
+            e.message ?: e.javaClass.simpleName
+        }
     }
 
     private fun publish(sender: DatagramSocket?, session: Session) {
@@ -381,27 +478,39 @@ class SensorService : Service() {
     }
 
     private fun open(device: UsbDevice): Opened {
-        if (device.interfaceCount < 1) return Opened.Failed("Kein Interface am Gerät")
-        val intf = device.getInterface(0)
-        var endpoint: UsbEndpoint? = null
-        for (i in 0 until intf.endpointCount) {
-            val ep = intf.getEndpoint(i)
-            if (ep.direction == UsbConstants.USB_DIR_IN && ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK) {
-                endpoint = ep
-                break
+        return try {
+            if (device.interfaceCount < 1) return Opened.Failed("Kein Interface am Gerät")
+            val intf = device.getInterface(0)
+            var endpoint: UsbEndpoint? = null
+            for (i in 0 until intf.endpointCount) {
+                val ep = intf.getEndpoint(i)
+                if (ep.direction == UsbConstants.USB_DIR_IN && ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK) {
+                    endpoint = ep
+                    break
+                }
             }
+            val ep = endpoint ?: return Opened.Failed("Kein Bulk-IN-Endpunkt")
+            val conn = usb.openDevice(device) ?: return Opened.Failed("USB-Verbindung fehlgeschlagen")
+            if (!conn.claimInterface(intf, false)) {
+                try {
+                    conn.close()
+                } catch (_: Exception) {
+                }
+                return Opened.Failed("Schnittstelle belegt, Anspruch fehlgeschlagen")
+            }
+            val link = AndroidLink(usb, device, conn, intf, ep)
+            closer = link::shutdown
+            openConn = conn
+            try {
+                link.clearHalt()
+            } catch (e: Exception) {
+                StandLog.log("USB clearHalt: ${e.message ?: e.javaClass.simpleName}")
+            }
+            Opened.Ready(conn, link)
+        } catch (e: Exception) {
+            closeConn()
+            Opened.Failed("USB-Öffnen: ${e.message ?: e.javaClass.simpleName}")
         }
-        val ep = endpoint ?: return Opened.Failed("Kein Bulk-IN-Endpunkt")
-        val conn = usb.openDevice(device) ?: return Opened.Failed("USB-Verbindung fehlgeschlagen")
-        if (!conn.claimInterface(intf, false)) {
-            conn.close()
-            return Opened.Failed("Schnittstelle belegt, Anspruch fehlgeschlagen")
-        }
-        val link = AndroidLink(usb, device, conn, intf, ep)
-        closer = link::shutdown
-        openConn = conn
-        link.clearHalt()
-        return Opened.Ready(conn, link)
     }
 
     private fun attachedDevices(): List<UsbDevice> {
@@ -454,8 +563,13 @@ class AndroidLink(
 
     fun clearHalt() {
         val empty = ByteArray(0)
-        val n = gate.enter {
-            conn.controlTransfer(0x02, 0x01, 0, endpoint.address, empty, 0, 200)
+        val n = try {
+            gate.enter {
+                conn.controlTransfer(0x02, 0x01, 0, endpoint.address, empty, 0, 200)
+            }
+        } catch (e: Exception) {
+            StandLog.log("clearHalt Ausnahme: ${e.message ?: e.javaClass.simpleName}")
+            null
         }
         StandLog.log(controlLine(false, 0x01, 0, endpoint.address, 0, n ?: -1, empty))
     }
@@ -474,8 +588,13 @@ class AndroidLink(
     }
 
     override fun vendorOut(req: Int, value: Int, index: Int, data: ByteArray): Io {
-        val n = gate.enter {
-            conn.controlTransfer(0x40, req, value, index, data, data.size, 1000)
+        val n = try {
+            gate.enter {
+                conn.controlTransfer(0x40, req, value, index, data, data.size, 1000)
+            }
+        } catch (e: Exception) {
+            StandLog.log("USB OUT Ausnahme: ${e.message ?: e.javaClass.simpleName}")
+            return missingOrSoft()
         } ?: return Io.Gone("ausgesteckt")
         StandLog.log(controlLine(false, req, value, index, data.size, n, data))
         return if (n >= 0) Io.Ok else missingOrSoft()
@@ -483,8 +602,13 @@ class AndroidLink(
 
     override fun vendorIn(req: Int, n: Int): Io {
         val b = ByteArray(n)
-        val got = gate.enter {
-            conn.controlTransfer(0xC0, req, 0, 0, b, n, 1000)
+        val got = try {
+            gate.enter {
+                conn.controlTransfer(0xC0, req, 0, 0, b, n, 1000)
+            }
+        } catch (e: Exception) {
+            StandLog.log("USB IN Ausnahme: ${e.message ?: e.javaClass.simpleName}")
+            return missingOrSoft()
         } ?: return Io.Gone("ausgesteckt")
         val count = if (got > 0) got.coerceAtMost(b.size) else 0
         val payload = if (count > 0) b.copyOf(count) else ByteArray(0)
@@ -494,8 +618,13 @@ class AndroidLink(
     }
 
     override fun bulkIn(): Io {
-        val n = gate.enter {
-            conn.bulkTransfer(endpoint, buf, buf.size, 400)
+        val n = try {
+            gate.enter {
+                conn.bulkTransfer(endpoint, buf, buf.size, 400)
+            }
+        } catch (e: Exception) {
+            StandLog.log("USB Bulk Ausnahme: ${e.message ?: e.javaClass.simpleName}")
+            return missingOrSoft()
         } ?: return Io.Gone("ausgesteckt")
         if (n < 0) return if (stillThere()) Io.Soft else Io.Gone("ausgesteckt")
         return Io.In(buf.copyOf(n))

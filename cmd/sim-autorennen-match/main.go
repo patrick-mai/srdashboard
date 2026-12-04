@@ -11,8 +11,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -23,6 +21,7 @@ import (
 	"sort"
 	"time"
 
+	"srdashboard/cmd/internal/simhttp"
 	"srdashboard/udp"
 )
 
@@ -81,22 +80,6 @@ func reactionOffset(rng *rand.Rand) time.Duration {
 	return d
 }
 
-func postJSON(url string, body any) error {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	resp, err := http.Post(url, "application/json", bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("%s: %s", url, resp.Status)
-	}
-	return nil
-}
-
 func sleepUntil(t time.Time) {
 	d := time.Until(t)
 	if d > 0 {
@@ -151,7 +134,7 @@ func main() {
 				log.Fatalf("live reset range %d: %s", r, resp.Status)
 			}
 		}
-		if err := postJSON(*httpBase+"/api/plugins/control", map[string]any{"action": "reset"}); err != nil {
+		if err := simhttp.PostJSON(*httpBase+"/api/plugins/control", map[string]any{"action": "reset"}); err != nil {
 			log.Fatalf("plugin reset: %v", err)
 		}
 
@@ -164,7 +147,7 @@ func main() {
 				"shooterName":      shooters[r].name,
 			}
 		}
-		if err := postJSON(*httpBase+"/api/plugins/control", map[string]any{
+		if err := simhttp.PostJSON(*httpBase+"/api/plugins/control", map[string]any{
 			"action": "sync_live",
 			"params": map[string]any{"live": liveWarm},
 		}); err != nil {
@@ -207,7 +190,7 @@ func main() {
 				"shooterName":      shooters[r].name,
 			}
 		}
-		if err := postJSON(*httpBase+"/api/plugins/control", map[string]any{
+		if err := simhttp.PostJSON(*httpBase+"/api/plugins/control", map[string]any{
 			"action": "start",
 			"params": map[string]any{"live": liveRace},
 		}); err != nil {

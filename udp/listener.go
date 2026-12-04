@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"srdashboard/state"
@@ -42,6 +43,10 @@ type Listener struct {
 	fwdLogAt time.Time
 	seen     [forwardSeenSlots]uint64
 	seenI    int
+
+	traceMu   sync.Mutex
+	traceFrom map[int]*net.UDPAddr
+	calSent   map[int]calMemo
 }
 
 // NewListener creates a UDP listener on the given port.
@@ -167,6 +172,7 @@ func (l *Listener) dispatch(data []byte, src *net.UDPAddr) {
 			l.logForwardErr(err)
 		}
 	}
+	l.rememberTrace(data, src)
 	l.handlePacket(data)
 }
 

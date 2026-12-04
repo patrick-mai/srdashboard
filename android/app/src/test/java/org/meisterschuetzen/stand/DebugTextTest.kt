@@ -113,7 +113,7 @@ class DebugTextTest {
             listOf(0xFF to listOf(0x81 to 512)),
         )
         assertEquals(
-            "USB VID 1224 PID 1F01 Hersteller SCATT Produkt USB MX sensor Serie — Klasse FF Endpunkt 81 max 512",
+            "USB VID 1224 PID 1F01 Modell SCATT Basic Hersteller SCATT Produkt USB MX sensor (Bus-Kennung, kein Modellname) Serie — Klasse FF Endpunkt 81 max 512",
             usb,
         )
     }

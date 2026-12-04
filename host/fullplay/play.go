@@ -69,7 +69,7 @@ func playAnalyse(t *testing.T, h *Host) {
 func playMunitionstest(t *testing.T, h *Host) {
 	t.Helper()
 	// Site overrides live in a gitignored config.xml. Snapshot it so the
-	// scenario starts from an empty catalog and the hall file is unchanged.
+	// scenario starts from an empty catalog and the Masterdisplay file is unchanged.
 	cfg := filepath.Join(pluginsRoot(t), "munitionstest", "config.xml")
 	original, readErr := os.ReadFile(cfg)
 	t.Cleanup(func() {
@@ -220,7 +220,7 @@ func playTannebaumEinzel(t *testing.T, h *Host) {
 		t.Fatal("missing tree view model")
 	}
 	if n := len(asSlice(tree["contenders"])); n != h.NumRanges {
-		t.Fatalf("einzel contenders=%d want %d (hall gallery needs every stand)", n, h.NumRanges)
+		t.Fatalf("einzel contenders=%d want %d (Masterdisplay gallery needs every stand)", n, h.NumRanges)
 	}
 	h.requireBothRangesPaint()
 	for _, v := range tannebaumClear {

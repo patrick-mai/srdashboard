@@ -49,6 +49,18 @@ func TestBahnJoinsAShortGapInTheSameAim(t *testing.T) {
 	}
 }
 
+func TestBahnMarksTheShotSample(t *testing.T) {
+	b := bahnTrack{breakAt: -1, holdBreak: -1}
+	b.add([]point{{X: 1, Y: 1}, {X: 2, Y: 1}, {X: 3, Y: 1}}, []bool{false, true, false}, false)
+	if b.breakAt != 1 || len(b.pts) != 3 {
+		t.Fatalf("break %d pts %+v", b.breakAt, b.pts)
+	}
+	b.add([]point{{X: 3.001, Y: 1}}, []bool{true}, false)
+	if b.breakAt != 1 || len(b.pts) != 3 {
+		t.Fatalf("second flag moved break %d len %d", b.breakAt, len(b.pts))
+	}
+}
+
 func TestBahnDropsRepeatedSamples(t *testing.T) {
 	var b bahnTrack
 	b.push([]point{{X: 1, Y: 1}}, false)

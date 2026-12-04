@@ -21,6 +21,8 @@ func main() {
 	outAddr := flag.String("out", "", "UDP-Adresse des Dashboards (leer = gespeichert oder 192.168.0.101:5000)")
 	rangeN := flag.Int("range", 0, "Stand (0 = gespeichert oder 1)")
 	hz := flag.Int("hz", 0, "Sendungen pro Sekunde an das Masterdisplay (0 = gespeichert oder 10)")
+	sensor := flag.String("sensor", "", "Sensor: auto|basic|mx02|mxw2 (leer = gespeichert oder auto)")
+	expertHost := flag.String("expert-host", "", "MX-W2 Wi-Fi Host:Port (leer = gespeichert)")
 	logPath := flag.String("log", "", "USB-Diagnosedatei (leer = sids-usb.log neben der exe)")
 	flag.Parse()
 
@@ -39,6 +41,12 @@ func main() {
 			if *hz > 0 {
 				cfg.Hz = *hz
 			}
+		case "sensor":
+			if *sensor != "" {
+				cfg.Sensor = *sensor
+			}
+		case "expert-host":
+			cfg.ExpertHost = *expertHost
 		}
 	})
 	cfg.normalize()
@@ -112,6 +120,13 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 	var loggedMiss bool
 	var retryAt time.Time
 	var reported time.Time
+	var arch scattArch
+	defer func() {
+		if proc != nil {
+			out, rangeN, _ := cfg.send()
+			flushScatt(proc, rangeN, out, &arch)
+		}
+	}()
 
 	step := func() {
 		out, rangeN, wantHz := cfg.send()
@@ -131,6 +146,7 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 			} else {
 				dst = c
 				dialed = out
+				go readAimCal(c)
 				if _, note := sess.get(); strings.HasPrefix(note, "UDP") {
 					sess.setNote("")
 				}
@@ -139,6 +155,7 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 			}
 		}
 		if proc != nil && (proc.phaseDone() || !proc.alive()) {
+			flushScatt(proc, rangeN, out, &arch)
 			why := "Sensor weg"
 			if err := proc.failure(); err != nil {
 				why = errText(err)
@@ -158,7 +175,7 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 			if time.Now().Before(retryAt) {
 				return
 			}
-			next, err := openPhase(probePlan()[0])
+			next, err := openConfiguredSensor(cfg)
 			if err != nil {
 				retryAt = time.Now().Add(time.Second)
 				if !loggedMiss {
@@ -173,8 +190,13 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 			proc = next
 			sess.setReader(proc)
 			sess.setNote("")
-			log.Printf("Sensor offen. Auf die Scheibe zielen.")
-			traceLog.printf("sensor offen %s", proc.dev.path)
+			mode, host := cfg.sensor()
+			log.Printf("Sensor offen (%s). Auf die Scheibe zielen.", mode.label())
+			if proc.dev != nil {
+				traceLog.printf("sensor offen %s modus=%s host=%s", proc.dev.path, mode, host)
+			} else {
+				traceLog.printf("sensor offen modus=%s host=%s", mode, host)
+			}
 			return
 		}
 		phase := proc.aimPhase()
@@ -186,7 +208,15 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 		var pts []point
 		if ok && len(live.pts) > 0 {
 			gen = fol.observe(live.addr, len(live.pts))
-			pts = decimate(live.pts, 5, 400)
+			br := proc.shotAtIndex()
+			if br >= 0 {
+				pts, br = decimateKeep(live.pts, br, 400)
+				if br >= 0 && br < len(pts) {
+					pts[br].Shot = true
+				}
+			} else {
+				pts = decimate(live.pts, 5, 400)
+			}
 		} else {
 			gen = fol.gen
 			if gen == 0 {
@@ -207,6 +237,7 @@ func sensorLoop(ctx context.Context, cfg *liveCfg, sess *sessionState) {
 			traceLog.printf("udp gen=%d phase=%s punkte=%d von %.3f,%.3f bis %.3f,%.3f",
 				gen, phase, len(pts), pts[0].X, pts[0].Y, pts[len(pts)-1].X, pts[len(pts)-1].Y)
 		}
+		flushScatt(proc, rangeN, out, &arch)
 	}
 
 	step()

@@ -35,7 +35,12 @@ internal class UsbGate {
             while (busy > 0 && System.currentTimeMillis() < deadline) {
                 val left = deadline - System.currentTimeMillis()
                 if (left <= 0) break
-                lock.wait(left)
+                try {
+                    lock.wait(left)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
             }
             try {
                 release()

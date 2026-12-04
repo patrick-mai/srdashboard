@@ -6,15 +6,15 @@ import (
 	"path/filepath"
 )
 
-// Runtime is per-process membership: which hall lanes this instance does not serve.
-// Hall config.xml still holds the maximum N; missing file means all 1..N are active.
+// Runtime is per-process membership: which Masterdisplay lanes this instance does not serve.
+// Masterdisplay config.xml still holds the maximum N; missing file means all 1..N are active.
 type Runtime struct {
 	XMLName          xml.Name `xml:"runtime"`
 	InactiveRanges   string   `xml:"inactiveRanges"`
 	WettkampfVisible *bool    `xml:"wettkampfVisible"`
 }
 
-// RuntimePath is runtime.xml beside the hall config file.
+// RuntimePath is runtime.xml beside the Masterdisplay config file.
 func RuntimePath(configPath string) string {
 	if configPath == "" {
 		return "runtime.xml"
@@ -22,7 +22,7 @@ func RuntimePath(configPath string) string {
 	return filepath.Join(filepath.Dir(configPath), "runtime.xml")
 }
 
-// WettkampfPath is wettkampf.xml beside the hall config file.
+// WettkampfPath is wettkampf.xml beside the Masterdisplay config file.
 func WettkampfPath(configPath string) string {
 	if configPath == "" {
 		return "wettkampf.xml"

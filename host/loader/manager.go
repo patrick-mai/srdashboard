@@ -91,11 +91,6 @@ func (m *Manager) Get(id string) (*ActivePlugin, error) {
 	return ap, nil
 }
 
-// GetActive is an alias kept for API compatibility.
-func (m *Manager) GetActive(id string) (*ActivePlugin, error) {
-	return m.Get(id)
-}
-
 func (m *Manager) ListLoaded() ([]*ActivePlugin, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -104,11 +99,6 @@ func (m *Manager) ListLoaded() ([]*ActivePlugin, error) {
 		out = append(out, ap)
 	}
 	return out, nil
-}
-
-// ListActive returns all loaded plugins (installed folders with valid manifests).
-func (m *Manager) ListActive() ([]*ActivePlugin, error) {
-	return m.ListLoaded()
 }
 
 func (m *Manager) Install(zipPath string) (PluginInfo, error) {

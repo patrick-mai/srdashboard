@@ -1,4 +1,4 @@
-// sim-wettkampf-eval fires full LG 40 programs for hall Wettkampf playtests.
+// sim-wettkampf-eval fires full LG 40 programs for Masterdisplay Wettkampf playtests.
 //
 //	go run ./cmd/sim-wettkampf-eval -http http://127.0.0.1:8080
 package main
@@ -74,7 +74,7 @@ func main() {
 	} else {
 		must(putJSON(*httpBase+"/api/wettkampf", map[string]any{"reset": true}))
 		must(putJSON(*httpBase+"/api/wettkampf", map[string]any{"expectedPerTeam": 3}))
-		clearHall(*httpBase)
+		clearMasterdisplay(*httpBase)
 		if *stopAfter > 0 {
 			wertungN = *stopAfter
 			log.Printf("=== dual meet pause: 6 Bahnen, Adler I vs Mitte I, 5 Probe + %d/40 Wertung ===", wertungN)
@@ -92,7 +92,7 @@ func main() {
 		{"Sara", "Lang", "KSG Mitte", "Mitte I", 5, 9.5},
 		{"Tim", "Koch", "KSG Mitte", "Mitte I", 6, 9.1},
 	}
-	fireHall(*httpBase, *udpAddr, programsLG(append(append([]shooter{}, adler...), mitte...), warmupN, wertungN), *pause)
+	fireMasterdisplay(*httpBase, *udpAddr, programsLG(append(append([]shooter{}, adler...), mitte...), warmupN, wertungN), *pause)
 	if *stopAfter > 0 && !resume {
 		dump(*httpBase, "paused mid-heat")
 		log.Printf("paused after %d Wertung — change a discipline chip, then continue with -resume-wertung %d", wertungN, wertungN)
@@ -109,7 +109,7 @@ func main() {
 		requireShots(*httpBase, name, 40, true)
 	}
 	adlerSum := team(getJSON(*httpBase+"/api/wettkampf"), "Adler I")["sumInt"]
-	clearHall(*httpBase)
+	clearMasterdisplay(*httpBase)
 	dump(*httpBase, "after Bahn clear (results must remain)")
 	if team(getJSON(*httpBase+"/api/wettkampf"), "Adler I")["sumInt"] != adlerSum {
 		log.Fatal("Bahn clear wiped dual-meet Wettkampf totals")
@@ -117,7 +117,7 @@ func main() {
 
 	log.Println("=== 4 teams / 12 shooters, two waves, then rearrange ===")
 	must(putJSON(*httpBase+"/api/wettkampf", map[string]any{"reset": true, "expectedPerTeam": 3}))
-	clearHall(*httpBase)
+	clearMasterdisplay(*httpBase)
 	wave1 := []shooter{
 		{"Anna", "Müller", "SV Adler", "Adler I", 1, 10.1},
 		{"Peter", "Klein", "SV Adler", "Adler I", 2, 9.6},
@@ -134,7 +134,7 @@ func main() {
 		{"Eva", "Horn", "SG Ost", "Ost I", 5, 9.7},
 		{"Jan", "Moos", "SG Ost", "Ost I", 6, 9.1},
 	}
-	fireHall(*httpBase, *udpAddr, []program{
+	fireMasterdisplay(*httpBase, *udpAddr, []program{
 		lgProg(wave1[0], 5, 40),
 		lgProg(wave1[1], 5, 40),
 		lgProg(wave1[2], 3, 12),
@@ -148,8 +148,8 @@ func main() {
 		"roster": []map[string]any{{"key": otto["key"], "teamId": otto["teamId"], "locked": true}},
 	}))
 	dump(*httpBase, "wave 1 (2 Adler done, Jonas 12/40, 2 West done, Otto locked 20/40)")
-	clearHall(*httpBase)
-	fireHall(*httpBase, *udpAddr, programsLG(wave2, 5, 40), *pause)
+	clearMasterdisplay(*httpBase)
+	fireMasterdisplay(*httpBase, *udpAddr, programsLG(wave2, 5, 40), *pause)
 	dump(*httpBase, "wave 2 (12 shooters on 4 teams)")
 	requireShots(*httpBase, "Jonas Becker", 12, false)
 	requireShots(*httpBase, "Otto See", 20, true)
@@ -183,7 +183,7 @@ func main() {
 
 	log.Println("=== competition 2: reset roster, keep teams, LP 40 on all 6 Bahnen ===")
 	must(putJSON(*httpBase+"/api/wettkampf", map[string]any{"reset": true}))
-	clearHall(*httpBase)
+	clearMasterdisplay(*httpBase)
 	lp := []shooter{
 		{"Carla", "Pist", "SV Adler", "Adler I", 1, 9.8},
 		{"Ben", "Pist", "SV Adler", "Adler I", 2, 9.4},
@@ -192,7 +192,7 @@ func main() {
 		{"Pia", "Pist", "KSG Mitte", "Mitte I", 5, 9.2},
 		{"Rico", "Pist", "KSG Mitte", "Mitte I", 6, 9.9},
 	}
-	fireHall(*httpBase, *udpAddr, programsLP(lp, 5, 40), *pause)
+	fireMasterdisplay(*httpBase, *udpAddr, programsLP(lp, 5, 40), *pause)
 	dump(*httpBase, "after LP 40 (Adler I vs Mitte I; West/Ost idle)")
 	requireTeamCount(*httpBase, "Adler I", 3)
 	requireTeamCount(*httpBase, "Mitte I", 3)
@@ -233,7 +233,7 @@ func runDual5(httpBase, udpAddr string, pause time.Duration) {
 	}
 	defer func() { shotIDs = nil }()
 	must(putJSON(httpBase+"/api/wettkampf", map[string]any{"reset": true, "expectedPerTeam": 5}))
-	clearHall(httpBase)
+	clearMasterdisplay(httpBase)
 
 	adler := []shooter{
 		{"Anna", "Müller", "SV Adler", "Adler I", 1, 10.4},
@@ -250,9 +250,9 @@ func runDual5(httpBase, udpAddr string, pause time.Duration) {
 		{"Otto", "See", "KSG Mitte", "Mitte I", 4, 9.7},
 	}
 	log.Println("=== dual5 wave 1: Adler I and Mitte I, 3+3, LGA 30 ===")
-	fireHall(httpBase, udpAddr, programsMenu(append(adler[:3], mitte[:3]...), 5, 30, menu, "LG"), pause)
+	fireMasterdisplay(httpBase, udpAddr, programsMenu(append(adler[:3], mitte[:3]...), 5, 30, menu, "LG"), pause)
 	log.Println("=== dual5 wave 2: remaining 2+2 on Bahnen 1–4 ===")
-	fireHall(httpBase, udpAddr, programsMenu(append(adler[3:], mitte[3:]...), 5, 30, menu, "LG"), pause)
+	fireMasterdisplay(httpBase, udpAddr, programsMenu(append(adler[3:], mitte[3:]...), 5, 30, menu, "LG"), pause)
 	dump(httpBase, "2 teams × 5, LGA 30")
 	requireTeamCount(httpBase, "Adler I", 5)
 	requireTeamCount(httpBase, "Mitte I", 5)
@@ -263,7 +263,7 @@ func runDual5(httpBase, udpAddr string, pause time.Duration) {
 
 func runClub5(httpBase, udpAddr string, pause time.Duration, menu, disc string, wertung int) {
 	must(putJSON(httpBase+"/api/wettkampf", map[string]any{"reset": true, "expectedPerTeam": 3}))
-	clearHall(httpBase)
+	clearMasterdisplay(httpBase)
 
 	adler := []shooter{
 		{"Anna", "Müller", "SV Adler", "Adler I", 0, 10.2},
@@ -285,21 +285,21 @@ func runClub5(httpBase, udpAddr string, pause time.Duration, menu, disc string, 
 	teamA, extraA := adler[:3], adler[3:]
 	teamM, extraM := mitte[:3], mitte[3:]
 
-	// Mixed hall: Adler on odd Bahnen, Mitte on even — headers alternate club color.
-	hall := make([]shooter, 6)
+	// Mixed Masterdisplay: Adler on odd Bahnen, Mitte on even — headers alternate club color.
+	masterdisplay := make([]shooter, 6)
 	for i := 0; i < 3; i++ {
 		a := teamA[i]
 		a.Range = i*2 + 1
 		m := teamM[i]
 		m.Range = i*2 + 2
-		hall[i*2], hall[i*2+1] = a, m
+		masterdisplay[i*2], masterdisplay[i*2+1] = a, m
 	}
 
 	log.Printf("=== club5 wave 1 mixed %s: team Adler %s / %s / %s on 1,3,5; team Mitte %s / %s / %s on 2,4,6 ===",
 		menu,
-		hall[0].First+" "+hall[0].Last, hall[2].First+" "+hall[2].Last, hall[4].First+" "+hall[4].Last,
-		hall[1].First+" "+hall[1].Last, hall[3].First+" "+hall[3].Last, hall[5].First+" "+hall[5].Last)
-	fireHall(httpBase, udpAddr, programsMenu(hall, 5, wertung, menu, disc), pause)
+		masterdisplay[0].First+" "+masterdisplay[0].Last, masterdisplay[2].First+" "+masterdisplay[2].Last, masterdisplay[4].First+" "+masterdisplay[4].Last,
+		masterdisplay[1].First+" "+masterdisplay[1].Last, masterdisplay[3].First+" "+masterdisplay[3].Last, masterdisplay[5].First+" "+masterdisplay[5].Last)
+	fireMasterdisplay(httpBase, udpAddr, programsMenu(masterdisplay, 5, wertung, menu, disc), pause)
 	dump(httpBase, "mixed 3+3 on all 6 Bahnen")
 	requireTeamCount(httpBase, "Adler I", 3)
 	requireTeamCount(httpBase, "Mitte I", 3)
@@ -313,7 +313,7 @@ func runClub5(httpBase, udpAddr string, pause time.Duration, menu, disc string, 
 		extraM[0].First+" "+extraM[0].Last, extraM[1].First+" "+extraM[1].Last,
 		extraA[0].First+" "+extraA[0].Last, extraA[1].First+" "+extraA[1].Last)
 	time.Sleep(8 * time.Second)
-	fireHall(httpBase, udpAddr, programsMenu(append(append([]shooter{}, extraA...), extraM...), 5, wertung, menu, disc), pause)
+	fireMasterdisplay(httpBase, udpAddr, programsMenu(append(append([]shooter{}, extraA...), extraM...), 5, wertung, menu, disc), pause)
 	excludeNames(httpBase, []string{
 		extraA[0].First + " " + extraA[0].Last,
 		extraA[1].First + " " + extraA[1].Last,
@@ -344,7 +344,7 @@ func runFourTeam(httpBase, udpAddr string, pause time.Duration) {
 		"reset": true, "expectedPerTeam": 3,
 		"teams": []map[string]string{{"name": "A"}, {"name": "B"}, {"name": "C"}, {"name": "Z"}},
 	}))
-	clearHall(httpBase)
+	clearMasterdisplay(httpBase)
 
 	a := []shooter{
 		{"Anna", "Müller", "SV Adler", "A", 0, 10.2},
@@ -374,21 +374,21 @@ func runFourTeam(httpBase, udpAddr string, pause time.Duration) {
 		onRange(c[0], 4), onRange(a[1], 5), onRange(z[1], 6),
 	}
 	log.Println("=== fourteam wave 1: A/Z/B/C/A/Z mixed, LGA30 + LG40 ===")
-	fireHall(httpBase, udpAddr, discPrograms(wave1), pause)
+	fireMasterdisplay(httpBase, udpAddr, discPrograms(wave1), pause)
 
 	wave2 := []shooter{
 		onRange(a[2], 1), onRange(z[2], 2), onRange(b[1], 3),
 		onRange(c[1], 4), onRange(aExtra, 5), onRange(b[2], 6),
 	}
 	log.Println("=== fourteam wave 2: remaining A/B/C/Z + A extra ===")
-	fireHall(httpBase, udpAddr, discPrograms(wave2), pause)
+	fireMasterdisplay(httpBase, udpAddr, discPrograms(wave2), pause)
 	excludeNames(httpBase, []string{aExtra.First + " " + aExtra.Last})
 
 	wave3 := []shooter{
 		onRange(bExtra, 1), onRange(c[2], 2),
 	}
 	log.Println("=== fourteam wave 3: B extra + last C ===")
-	fireHall(httpBase, udpAddr, discPrograms(wave3), pause)
+	fireMasterdisplay(httpBase, udpAddr, discPrograms(wave3), pause)
 	excludeNames(httpBase, []string{bExtra.First + " " + bExtra.Last})
 
 	dump(httpBase, "14 shooters / 4 teams (A B LGA30, C Z LG40)")
@@ -423,7 +423,7 @@ func runClub24(httpBase, udpAddr string, pause time.Duration) {
 			{"name": "X"}, {"name": "Y"}, {"name": "Z"},
 		},
 	}))
-	clearHall(httpBase)
+	clearMasterdisplay(httpBase)
 
 	a := []shooter{
 		{"Anna", "Müller", "SV Adler", "A", 0, 10.2},
@@ -478,7 +478,7 @@ func runClub24(httpBase, udpAddr string, pause time.Duration) {
 		if i > 0 {
 			time.Sleep(2 * time.Second)
 		}
-		fireHall(httpBase, udpAddr, club24Programs(wave), pause)
+		fireMasterdisplay(httpBase, udpAddr, club24Programs(wave), pause)
 	}
 	extraNames := make([]string, len(extras))
 	for i, p := range extras {
@@ -554,7 +554,7 @@ func excludeNames(base string, names []string) {
 }
 
 func fireProgram(httpBase, addr string, p shooter, warmup, wertung int, menu, disc string, pause time.Duration) {
-	fireHall(httpBase, addr, []program{{
+	fireMasterdisplay(httpBase, addr, []program{{
 		shooter: p, Warmup: warmup, Wertung: wertung, Menu: menu, Disc: disc,
 	}}, pause)
 }
@@ -601,7 +601,7 @@ func programsLP(people []shooter, warmup, wertung int) []program {
 	return out
 }
 
-func fireHall(httpBase, addr string, progs []program, pause time.Duration) {
+func fireMasterdisplay(httpBase, addr string, progs []program, pause time.Duration) {
 	type run struct {
 		program
 		warmLeft, wertLeft int
@@ -679,7 +679,7 @@ func clamp(d float64) float64 {
 	return float64(int(d*10+0.5)) / 10
 }
 
-func clearHall(base string) {
+func clearMasterdisplay(base string) {
 	for n := 1; n <= 6; n++ {
 		resetRange(base, n)
 	}

@@ -27,8 +27,15 @@ window.SRPluginViews = window.SRPluginViews || {};
   }
 
   function ensureAudio() {
+    if (window.SRAudio && typeof window.SRAudio.ensure === 'function') {
+      audioCtx = window.SRAudio.ensure();
+      return audioCtx;
+    }
     if (!audioCtx) {
-      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* ignore */ }
+      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { /* */ }
+    }
+    if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) {
+      audioCtx.resume().catch(function () {});
     }
     return audioCtx;
   }

@@ -32,15 +32,6 @@ const (
 	OutcomeNone    = ""
 )
 
-var laneColors = []string{
-	"#e85d04", // fox-orange
-	"#2a9d8f", // teal
-	"#264653", // charcoal teal
-	"#e9c46a", // sand
-	"#9b2226", // crimson
-	"#457b9d", // steel blue
-}
-
 type Logic struct {
 	manifest *loader.Manifest
 }
@@ -66,57 +57,6 @@ func (l *Logic) Version() string {
 		return l.manifest.Version
 	}
 	return "1.0.0"
-}
-
-func (l *Logic) DefaultConfig() map[string]any { return defaultConfig() }
-
-func (l *Logic) ConfigSchema() map[string]any {
-	return map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"calibrateShots":        map[string]any{"type": "integer"},
-			"openingShots":          map[string]any{"type": "integer"},
-			"escapeTarget":          map[string]any{"type": "number"},
-			"equalizerEnabled":      map[string]any{"type": "boolean"},
-			"equalizerMin":          map[string]any{"type": "number"},
-			"equalizerMax":          map[string]any{"type": "number"},
-			"startBonusFactor":      map[string]any{"type": "number"},
-			"startBonusMin":         map[string]any{"type": "number"},
-			"startBonusMax":         map[string]any{"type": "number"},
-			"terrainEnabled":        map[string]any{"type": "boolean"},
-			"terrainBand":           map[string]any{"type": "number"},
-			"terrainDampMax":        map[string]any{"type": "number"},
-			"trailAidMax":           map[string]any{"type": "number"},
-			"maxChaseShots":         map[string]any{"type": "integer"},
-			"autoStartWhenAllReady": map[string]any{"type": "boolean"},
-			"defaultTargetProfile":  map[string]any{"type": "string"},
-			"skillOverrides":        map[string]any{"type": "object"},
-			"equalizerOverrides":    map[string]any{"type": "object"},
-		},
-	}
-}
-
-func defaultConfig() map[string]any {
-	return map[string]any{
-		"calibrateShots":        5,
-		"openingShots":          2,
-		"escapeTarget":          30.0,
-		"equalizerEnabled":      true,
-		"equalizerMin":          -2.0,
-		"equalizerMax":          2.0,
-		"startBonusFactor":      1.0,
-		"startBonusMin":         0.0,
-		"startBonusMax":         8.0,
-		"terrainEnabled":        true,
-		"terrainBand":           5.0,
-		"terrainDampMax":        1.0,
-		"trailAidMax":           0.0,
-		"maxChaseShots":         40,
-		"autoStartWhenAllReady": true,
-		"defaultTargetProfile":  "air_rifle_10m",
-		"skillOverrides":        map[string]any{},
-		"equalizerOverrides":    map[string]any{},
-	}
 }
 
 type Player struct {
@@ -192,7 +132,7 @@ func (l *Logic) Init(cfg map[string]any) (logicapi.SessionState, error) {
 	for k, v := range cfg {
 		merged[k] = v
 	}
-	n := cfgInt(merged, "numRanges", 6)
+	n := gameutil.CfgInt(merged, "numRanges", 6)
 	hs := &HuntState{
 		Phase:      PhaseCalibrate,
 		NumRanges:  n,
@@ -203,10 +143,10 @@ func (l *Logic) Init(cfg map[string]any) (logicapi.SessionState, error) {
 		StatusLine: "Einschießen — Kalibrierung der Meute",
 	}
 	for i := 1; i <= n; i++ {
-		hs.Players[itoa(i)] = &Player{
+		hs.Players[gameutil.Itoa(i)] = &Player{
 			RangeNum:  i,
 			Active:    true,
-			Color:     laneColors[(i-1)%len(laneColors)],
+			Color:     gameutil.LaneColor(i),
 			WasWarmup: true,
 			CalValues: []float64{},
 		}
@@ -235,7 +175,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 	if ctx.InactiveRanges != nil {
 		hs.applyInactiveList(ctx.InactiveRanges)
 	}
-	p := hs.Players[itoa(ctx.RangeNum)]
+	p := hs.Players[gameutil.Itoa(ctx.RangeNum)]
 	if p == nil || !p.Active {
 		return marshalWithEvents(hs, nil)
 	}
@@ -256,11 +196,11 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 		events = append(events, logicapi.PluginEvent{Type: "ready", Data: map[string]any{"rangeNum": ctx.RangeNum}})
 	}
 
-	raw := rawShotValue(ctx.Shot.DecValue, ctx.Shot.FullValue)
+	raw := gameutil.RawShotValue(ctx.Shot.DecValue, ctx.Shot.FullValue)
 
 	switch hs.Phase {
 	case PhaseCalibrate:
-		need := cfgInt(hs.Config, "calibrateShots", 5)
+		need := gameutil.CfgInt(hs.Config, "calibrateShots", 5)
 		if !p.Calibrated {
 			p.CalValues = append(p.CalValues, raw)
 			events = append(events, logicapi.PluginEvent{Type: "cal_shot", Data: map[string]any{
@@ -275,7 +215,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 		if hs.allCalibrated() {
 			hs.Phase = PhaseArming
 			hs.StatusLine = "Waidmannsheil — Meute bereit"
-			if cfgBool(hs.Config, "autoStartWhenAllReady", true) && hs.allReady() {
+			if gameutil.CfgBool(hs.Config, "autoStartWhenAllReady", true) && hs.allReady() {
 				events = append(events, hs.beginMatch()...)
 			} else {
 				hs.StartBlockedReason = hs.blockReason()
@@ -294,8 +234,8 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 			events = append(events, logicapi.PluginEvent{Type: "wrong_turn", Data: map[string]any{"rangeNum": ctx.RangeNum, "expected": hs.CurrentFox}})
 			return marshalWithEvents(hs, events)
 		}
-		need := cfgInt(hs.Config, "openingShots", 2)
-		fp := hs.Players[itoa(hs.CurrentFox)]
+		need := gameutil.CfgInt(hs.Config, "openingShots", 2)
+		fp := hs.Players[gameutil.Itoa(hs.CurrentFox)]
 		eq := 0.0
 		if fp != nil {
 			eq = fp.Equalizer
@@ -319,7 +259,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 			}
 			hs.StartBonus = startBonusForFox(skill, hs.FieldAvg, hs.Config)
 			hs.Lead = hs.OpeningSum + hs.StartBonus
-			escape := cfgFloat(hs.Config, "escapeTarget", 30)
+			escape := gameutil.CfgFloat(hs.Config, "escapeTarget", 30)
 			if hs.Lead >= escape {
 				events = append(events, hs.finishHunt(OutcomeEscaped)...)
 				return marshalWithEvents(hs, events)
@@ -344,12 +284,12 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 			return marshalWithEvents(hs, events)
 		}
 		isFox := ctx.RangeNum == hs.CurrentFox
-		fp := hs.Players[itoa(ctx.RangeNum)]
+		fp := hs.Players[gameutil.Itoa(ctx.RangeNum)]
 		eq := 0.0
 		if fp != nil {
 			eq = fp.Equalizer
 		}
-		escape := cfgFloat(hs.Config, "escapeTarget", 30)
+		escape := gameutil.CfgFloat(hs.Config, "escapeTarget", 30)
 		terr := computeTerrain(hs.Lead, escape, hs.ChaseShots, isFox, hs.Config)
 		base := effectiveDelta(raw, eq)
 		delta := applyTerrainToDelta(base, terr, isFox)
@@ -389,7 +329,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 			events = append(events, hs.finishHunt(OutcomeCaught)...)
 			return marshalWithEvents(hs, events)
 		}
-		maxChase := cfgInt(hs.Config, "maxChaseShots", 40)
+		maxChase := gameutil.CfgInt(hs.Config, "maxChaseShots", 40)
 		if hs.ChaseShots >= maxChase {
 			hs.StatusLine = "Lange Jagd — Vorsprung hält sich in der Lichtung"
 		}
@@ -436,7 +376,7 @@ func (l *Logic) Control(sess logicapi.SessionState, action string, params map[st
 			if hs.Phase == PhaseCalibrate && hs.allCalibrated() {
 				hs.Phase = PhaseArming
 			}
-			if hs.Phase == PhaseArming && cfgBool(hs.Config, "autoStartWhenAllReady", true) && hs.allReady() && hs.allCalibrated() {
+			if hs.Phase == PhaseArming && gameutil.CfgBool(hs.Config, "autoStartWhenAllReady", true) && hs.allReady() && hs.allCalibrated() {
 				events = append(events, hs.beginMatch()...)
 			} else {
 				hs.StartBlockedReason = hs.blockReason()
@@ -486,158 +426,8 @@ func (l *Logic) Control(sess logicapi.SessionState, action string, params map[st
 	return marshalWithEvents(hs, events)
 }
 
-func (l *Logic) ViewModel(sess logicapi.SessionState, rangeNum int) (map[string]any, error) {
-	hs, err := unmarshalState(sess)
-	if err != nil {
-		return nil, err
-	}
-	hs.ensurePlayers()
-	escape := cfgFloat(hs.Config, "escapeTarget", 30)
-	players := make([]map[string]any, 0, hs.NumRanges)
-	for i := 1; i <= hs.NumRanges; i++ {
-		p := hs.Players[itoa(i)]
-		if p == nil {
-			continue
-		}
-		players = append(players, playerVM(p))
-	}
-	me := hs.Players[itoa(rangeNum)]
-	var meVM map[string]any
-	if me != nil {
-		meVM = playerVM(me)
-	}
-
-	recent := hs.recentShots(3)
-	recentVM := make([]map[string]any, 0, len(recent))
-	for _, s := range recent {
-		recentVM = append(recentVM, shotVM(s, hs))
-	}
-
-	var lastOwn, lastForeign map[string]any
-	for i := len(hs.HuntShots) - 1; i >= 0; i-- {
-		s := hs.HuntShots[i]
-		if lastOwn == nil && s.RangeNum == rangeNum {
-			lastOwn = shotVM(s, hs)
-		}
-		if lastForeign == nil && s.RangeNum != rangeNum {
-			lastForeign = shotVM(s, hs)
-		}
-		if lastOwn != nil && lastForeign != nil {
-			break
-		}
-	}
-
-	role := "jäger"
-	if hs.CurrentFox == rangeNum && (hs.Phase == PhaseOpening || hs.Phase == PhaseChase || hs.Phase == PhaseRoundResult) {
-		role = "fuchs"
-	}
-	myTurn := hs.TurnRange == rangeNum && (hs.Phase == PhaseOpening || hs.Phase == PhaseChase)
-
-	foxProg := 0.0
-	if escape > 0 {
-		foxProg = clampFloat(hs.Lead/escape, 0, 1)
-	}
-	packProg := 1.0 - foxProg
-
-	var terrain any
-	if hs.LastTerrain != nil && hs.LastTerrain.Amount > 0 {
-		terrain = map[string]any{
-			"id":     hs.LastTerrain.FlavorID,
-			"label":  hs.LastTerrain.FlavorLabel,
-			"kind":   hs.LastTerrain.Kind,
-			"side":   hs.LastTerrain.Side,
-			"amount": hs.LastTerrain.Amount,
-		}
-	}
-
-	results := make([]map[string]any, 0, len(hs.RoundResults))
-	for _, r := range hs.RoundResults {
-		results = append(results, map[string]any{
-			"foxRange": r.FoxRange, "outcome": r.Outcome, "finalLead": r.FinalLead,
-			"foxChaseShots": r.FoxChaseShots, "openingSum": r.OpeningSum, "startBonus": r.StartBonus,
-		})
-	}
-
-	return map[string]any{
-		"pluginId": l.ID(),
-		"kind":     "game",
-		"mode":     "shared",
-		"label":    l.Label(),
-		"rangeNum": rangeNum,
-		"hunt": map[string]any{
-			"phase":                hs.Phase,
-			"statusLine":           hs.StatusLine,
-			"startBlockedReason":   hs.StartBlockedReason,
-			"currentFox":           hs.CurrentFox,
-			"turnRange":            hs.TurnRange,
-			"lead":                 hs.Lead,
-			"escapeTarget":         escape,
-			"foxProgress":          foxProg,
-			"packProgress":         packProg,
-			"openingCount":         hs.OpeningCount,
-			"openingShots":         cfgInt(hs.Config, "openingShots", 2),
-			"openingSum":           hs.OpeningSum,
-			"startBonus":           hs.StartBonus,
-			"chaseShots":           hs.ChaseShots,
-			"foxChaseShots":        hs.FoxChaseShots,
-			"fieldAvg":             hs.FieldAvg,
-			"foxOrder":             hs.FoxOrder,
-			"foxIndex":             hs.FoxIndex,
-			"players":              players,
-			"recentShots":          recentVM,
-			"terrain":              terrain,
-			"roundResults":         results,
-			"maxChaseShots":        cfgInt(hs.Config, "maxChaseShots", 40),
-			"defaultTargetProfile": cfgString(hs.Config, "defaultTargetProfile", "air_rifle_10m"),
-		},
-		"me":          meVM,
-		"myRole":      role,
-		"myTurn":      myTurn,
-		"lastOwn":     lastOwn,
-		"lastForeign": lastForeign,
-	}, nil
-}
-
-func playerVM(p *Player) map[string]any {
-	return map[string]any{
-		"rangeNum": p.RangeNum, "active": p.Active, "color": p.Color,
-		"shooterName": p.ShooterName, "discipline": p.Discipline,
-		"skill": p.Skill, "equalizer": p.Equalizer, "calibrated": p.Calibrated,
-		"calCount": len(p.CalValues), "ready": p.Ready,
-		"foxScore": p.FoxScore, "foxChaseShots": p.FoxChaseShots,
-		"outcome": p.Outcome, "hadFoxTurn": p.HadFoxTurn,
-	}
-}
-
-func shotVM(s ShotMark, hs *HuntState) map[string]any {
-	color := ""
-	if p := hs.Players[itoa(s.RangeNum)]; p != nil {
-		color = p.Color
-	}
-	return map[string]any{
-		"rangeNum": s.RangeNum, "role": s.Role, "raw": s.Raw, "delta": s.Delta,
-		"leadAfter": s.LeadAfter, "x": s.X, "y": s.Y, "distance": s.Distance,
-		"fullValue": s.FullValue, "color": color,
-		"terrainId": s.TerrainID, "terrainLabel": s.TerrainLbl, "terrainAmount": s.TerrainAmt,
-	}
-}
-
 func (hs *HuntState) pushHuntShot(m ShotMark) {
 	hs.HuntShots = append(hs.HuntShots, m)
-}
-
-func (hs *HuntState) recentShots(n int) []ShotMark {
-	if n <= 0 || len(hs.HuntShots) == 0 {
-		return nil
-	}
-	if len(hs.HuntShots) <= n {
-		out := make([]ShotMark, len(hs.HuntShots))
-		copy(out, hs.HuntShots)
-		return out
-	}
-	out := make([]ShotMark, n)
-	copy(out, hs.HuntShots[len(hs.HuntShots)-n:])
-	return out
 }
 
 func (hs *HuntState) beginMatch() []logicapi.PluginEvent {
@@ -674,7 +464,7 @@ func (hs *HuntState) startFoxRound() []logicapi.PluginEvent {
 	hs.HunterIdx = 0
 	hs.TurnRange = fox
 	hs.StartBlockedReason = ""
-	if p := hs.Players[itoa(fox)]; p != nil {
+	if p := hs.Players[gameutil.Itoa(fox)]; p != nil {
 		p.HadFoxTurn = true
 		p.Outcome = OutcomeNone
 		p.FoxChaseShots = 0
@@ -687,7 +477,7 @@ func (hs *HuntState) startFoxRound() []logicapi.PluginEvent {
 }
 
 func (hs *HuntState) finishHunt(outcome string) []logicapi.PluginEvent {
-	fp := hs.Players[itoa(hs.CurrentFox)]
+	fp := hs.Players[gameutil.Itoa(hs.CurrentFox)]
 	finalLead := hs.Lead
 	score := 0.0
 	if outcome == OutcomeEscaped {
@@ -749,7 +539,7 @@ func (hs *HuntState) hunters() []int {
 func (hs *HuntState) activeRanges() []int {
 	out := make([]int, 0, hs.NumRanges)
 	for i := 1; i <= hs.NumRanges; i++ {
-		p := hs.Players[itoa(i)]
+		p := hs.Players[gameutil.Itoa(i)]
 		if p != nil && p.Active {
 			out = append(out, i)
 		}
@@ -789,7 +579,7 @@ func (hs *HuntState) allReady() bool {
 func (hs *HuntState) blockReason() string {
 	missing := []int{}
 	for _, r := range hs.activeRanges() {
-		p := hs.Players[itoa(r)]
+		p := hs.Players[gameutil.Itoa(r)]
 		if p == nil {
 			continue
 		}
@@ -811,10 +601,10 @@ func (hs *HuntState) ensurePlayers() {
 		hs.NumRanges = 6
 	}
 	for i := 1; i <= hs.NumRanges; i++ {
-		k := itoa(i)
+		k := gameutil.Itoa(i)
 		if hs.Players[k] == nil {
 			hs.Players[k] = &Player{
-				RangeNum: i, Active: true, Color: laneColors[(i-1)%len(laneColors)],
+				RangeNum: i, Active: true, Color: gameutil.LaneColor(i),
 				WasWarmup: true, CalValues: []float64{},
 			}
 		}
@@ -823,7 +613,7 @@ func (hs *HuntState) ensurePlayers() {
 }
 
 func (hs *HuntState) applyLive(params map[string]any) {
-	if n := cfgInt(params, "numRanges", 0); n > 0 {
+	if n := gameutil.CfgInt(params, "numRanges", 0); n > 0 {
 		hs.NumRanges = n
 		hs.ensurePlayers()
 	}
@@ -841,7 +631,7 @@ func (hs *HuntState) applyLive(params map[string]any) {
 		if !ok {
 			continue
 		}
-		p := hs.Players[itoa(rn)]
+		p := hs.Players[gameutil.Itoa(rn)]
 		if p == nil {
 			continue
 		}
@@ -886,7 +676,7 @@ func (hs *HuntState) applyInactiveListFromSet(skip map[int]bool) {
 		hs.Config["inactiveRanges"] = list
 	}
 	for i := 1; i <= hs.NumRanges; i++ {
-		p := hs.Players[itoa(i)]
+		p := hs.Players[gameutil.Itoa(i)]
 		if p != nil {
 			p.Active = !skip[i]
 		}
@@ -905,11 +695,7 @@ func (hs *HuntState) openCompetitionField() {
 }
 
 func marshalState(hs *HuntState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(hs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(hs)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*HuntState, error) {
@@ -930,100 +716,5 @@ func unmarshalState(sess logicapi.SessionState) (*HuntState, error) {
 }
 
 func marshalWithEvents(hs *HuntState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(hs)
-	return st, events, err
+	return gameutil.MarshalWithEvents(hs, events)
 }
-
-func cfgInt(m map[string]any, key string, def int) int {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	switch t := v.(type) {
-	case int:
-		return t
-	case int64:
-		return int(t)
-	case float64:
-		return int(t)
-	case json.Number:
-		i, err := t.Int64()
-		if err == nil {
-			return int(i)
-		}
-	case string:
-		i, err := strconv.Atoi(t)
-		if err == nil {
-			return i
-		}
-	}
-	return def
-}
-
-func cfgFloat(m map[string]any, key string, def float64) float64 {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	return toFloat(v, def)
-}
-
-func cfgString(m map[string]any, key, def string) string {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return def
-}
-
-func cfgBool(m map[string]any, key string, def bool) bool {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	if b, ok := v.(bool); ok {
-		return b
-	}
-	return def
-}
-
-func toFloat(v any, def float64) float64 {
-	switch t := v.(type) {
-	case float64:
-		return t
-	case float32:
-		return float64(t)
-	case int:
-		return float64(t)
-	case int64:
-		return float64(t)
-	case json.Number:
-		f, err := t.Float64()
-		if err == nil {
-			return f
-		}
-	case string:
-		f, err := strconv.ParseFloat(t, 64)
-		if err == nil {
-			return f
-		}
-	}
-	return def
-}
-
-func itoa(i int) string { return strconv.Itoa(i) }

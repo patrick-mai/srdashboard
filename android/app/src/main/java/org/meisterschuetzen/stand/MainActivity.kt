@@ -57,7 +57,7 @@ class MainActivity : Activity() {
                 StandLog.log("USB-Freigabe erteilt")
                 startSensor()
             } else {
-                status.text = "USB-Zugriff abgelehnt"
+                ui { status.text = "USB-Zugriff abgelehnt" }
                 StandLog.log("USB-Zugriff abgelehnt")
             }
         }
@@ -66,8 +66,25 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        StandLog.attach(this)
-        setContentView(R.layout.activity_main)
+        try {
+            StandLog.attach(this)
+        } catch (e: Exception) {
+            android.util.Log.e("stand", "Log", e)
+        }
+        try {
+            setContentView(R.layout.activity_main)
+        } catch (t: Throwable) {
+            // Missing System-WebView on some tablets kills inflate; keep a usable shell.
+            val fallback = TextView(this)
+            fallback.text = "Anzeige-Layout fehlgeschlagen: ${t.message ?: t.javaClass.simpleName}. Sensor kann trotzdem laufen."
+            fallback.setTextColor(0xFFFFFFFF.toInt())
+            fallback.setBackgroundColor(0xFF000000.toInt())
+            fallback.setPadding(32, 32, 32, 32)
+            setContentView(fallback)
+            StandLog.log("Layout fehlgeschlagen: ${t.message ?: t.javaClass.simpleName}")
+            startSensor()
+            return
+        }
         status = findViewById(R.id.status)
         assumed = findViewById(R.id.assumed)
         settings = findViewById(R.id.settings)
@@ -83,42 +100,7 @@ class MainActivity : Activity() {
         qrNext = findViewById(R.id.qrNext)
         web = findViewById(R.id.web)
         webError = findViewById(R.id.webError)
-        web.settings.javaScriptEnabled = true
-        web.settings.domStorageEnabled = true
-        web.settings.useWideViewPort = true
-        web.settings.loadWithOverviewMode = true
-        web.setBackgroundColor(0xFF000000.toInt())
-        web.webViewClient = object : WebViewClient() {
-            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                pageFailed = false
-                webError.visibility = View.GONE
-            }
-
-            override fun onPageFinished(view: WebView?, url: String?) {
-                if (!pageFailed) webError.visibility = View.GONE
-            }
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (!request.isForMainFrame) return
-                pageFailed = true
-                val host = request.url?.host ?: request.url?.toString() ?: "?"
-                val desc = error.description?.toString().orEmpty().ifBlank { "Code ${error.errorCode}" }
-                showWebError(webErrorLine(host, null, desc))
-            }
-
-            override fun onReceivedHttpError(
-                view: WebView,
-                request: WebResourceRequest,
-                errorResponse: WebResourceResponse,
-            ) {
-                if (!request.isForMainFrame) return
-                val code = errorResponse.statusCode
-                if (code < 400) return
-                pageFailed = true
-                val host = request.url?.host ?: request.url?.toString() ?: "?"
-                showWebError(webErrorLine(host, code, errorResponse.reasonPhrase ?: ""))
-            }
-        }
+        bindWeb()
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val base = findViewById<EditText>(R.id.base)
@@ -187,22 +169,34 @@ class MainActivity : Activity() {
         loadPage()
         renderLog()
         if (Build.VERSION.SDK_INT >= 33) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+            try {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+            } catch (e: Exception) {
+                StandLog.log("Benachrichtigung: ${e.message ?: e.javaClass.simpleName}")
+            }
         }
     }
 
     override fun onStart() {
         super.onStart()
-        val filter = IntentFilter(ACTION_USB_PERMISSION)
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(usbPermission, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(usbPermission, filter)
+        if (!::status.isInitialized) {
+            startSensor()
+            return
         }
-        receiverOn = true
-        SensorHub.listener = { text -> runOnUiThread { status.text = text } }
+        try {
+            val filter = IntentFilter(ACTION_USB_PERMISSION)
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(usbPermission, filter, RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(usbPermission, filter)
+            }
+            receiverOn = true
+        } catch (e: Exception) {
+            StandLog.log("USB-Empfänger: ${e.message ?: e.javaClass.simpleName}")
+        }
+        SensorHub.listener = { text -> ui { status.text = text } }
         status.text = SensorHub.text
-        StandLog.listener = { runOnUiThread { renderLog() } }
+        StandLog.listener = { ui { renderLog() } }
         renderLog()
         considerUsb()
         startSensor()
@@ -212,7 +206,10 @@ class MainActivity : Activity() {
         SensorHub.listener = null
         StandLog.listener = null
         if (receiverOn) {
-            unregisterReceiver(usbPermission)
+            try {
+                unregisterReceiver(usbPermission)
+            } catch (_: Exception) {
+            }
             receiverOn = false
         }
         super.onStop()
@@ -259,13 +256,13 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 emptyList<LogQrSlice>() to (e.message ?: e.javaClass.simpleName)
             }
-            runOnUiThread {
+            ui {
                 button.isEnabled = true
-                if (gen != qrGen) return@runOnUiThread
+                if (gen != qrGen) return@ui
                 val err = built.second
                 if (err != null || built.first.isEmpty()) {
                     StandLog.log("QR fehlgeschlagen: ${err ?: "leer"}")
-                    return@runOnUiThread
+                    return@ui
                 }
                 qrSlices = built.first
                 qrIndex = 0
@@ -280,11 +277,16 @@ class MainActivity : Activity() {
 
     private fun paintQr() {
         val slice = qrSlices.getOrNull(qrIndex) ?: return
-        val size = (resources.displayMetrics.widthPixels * 0.8f).toInt().coerceIn(320, 900)
-        qrImage.setImageBitmap(logQrBitmap(slice.bytes, size))
-        qrSlice.text = "Teil ${slice.index} von ${slice.count}"
-        qrHint.text = "Kein Link. Nutzlast ist das Log als ${slice.codec}, Kopfzeile SRLOG ${slice.codec} Teil/Anzahl Länge."
-        qrNext.visibility = if (qrSlices.size > 1) View.VISIBLE else View.GONE
+        try {
+            val size = (resources.displayMetrics.widthPixels * 0.8f).toInt().coerceIn(320, 900)
+            qrImage.setImageBitmap(logQrBitmap(slice.bytes, size))
+            qrSlice.text = "Teil ${slice.index} von ${slice.count}"
+            qrHint.text = "Kein Link. Nutzlast ist das Log als ${slice.codec}, Kopfzeile SRLOG ${slice.codec} Teil/Anzahl Länge."
+            qrNext.visibility = if (qrSlices.size > 1) View.VISIBLE else View.GONE
+        } catch (t: Throwable) {
+            StandLog.log("QR-Anzeige fehlgeschlagen: ${t.message ?: t.javaClass.simpleName}")
+            showLogText()
+        }
     }
 
     private fun sendLogNow() {
@@ -321,12 +323,24 @@ class MainActivity : Activity() {
     }
 
     private fun renderLog() {
-        logPath.text = "Logdatei: ${StandLog.path}"
-        logView.text = StandLog.dump()
-        logScroll.post { logScroll.fullScroll(View.FOCUS_DOWN) }
+        if (!::logView.isInitialized) return
+        try {
+            logPath.text = "Logdatei: ${StandLog.path}"
+            logView.text = StandLog.dump()
+            logScroll.post {
+                if (!alive()) return@post
+                try {
+                    logScroll.fullScroll(View.FOCUS_DOWN)
+                } catch (_: Exception) {
+                }
+            }
+        } catch (e: Exception) {
+            StandLog.log("Log-Anzeige: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 
     private fun loadPage() {
+        if (!::web.isInitialized) return
         val url = prefs.pageUrl()
         if (url.isEmpty()) {
             pageFailed = true
@@ -345,65 +359,155 @@ class MainActivity : Activity() {
     }
 
     private fun showWebError(line: String, log: Boolean = true) {
+        if (!::webError.isInitialized) {
+            if (log) StandLog.log(line)
+            return
+        }
         webError.text = line
         webError.visibility = View.VISIBLE
         if (log) StandLog.log(line)
     }
 
     private fun considerUsb() {
-        val manager = getSystemService(USB_SERVICE) as UsbManager
-        val dev = manager.deviceList.values.firstOrNull { it.vendorId == SensorIds.VID } ?: return
-        if (dev.productId != SensorIds.BASIC_PID) {
-            status.text = SensorIds.unsupported(dev.productId)
-            return
+        try {
+            val manager = getSystemService(USB_SERVICE) as? UsbManager ?: return
+            val devices = try {
+                manager.deviceList.values
+            } catch (_: Exception) {
+                return
+            }
+            val dev = devices.firstOrNull { it.vendorId == SensorIds.VID } ?: return
+            if (SensorIds.classify(dev.productId).isExpert) {
+                ui { status.text = SensorIds.unsupported(dev.productId) }
+                return
+            }
+            if (dev.productId != SensorIds.BASIC_PID) {
+                ui { status.text = SensorIds.unsupported(dev.productId) }
+                return
+            }
+            if (manager.hasPermission(dev)) {
+                startSensor()
+                return
+            }
+            val pending = PendingIntent.getBroadcast(
+                this,
+                0,
+                Intent(ACTION_USB_PERMISSION).setPackage(packageName),
+                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            manager.requestPermission(dev, pending)
+        } catch (e: Exception) {
+            StandLog.log("USB-Prüfung: ${e.message ?: e.javaClass.simpleName}")
         }
-        if (manager.hasPermission(dev)) {
-            startSensor()
-            return
-        }
-        val pending = PendingIntent.getBroadcast(
-            this,
-            0,
-            Intent(ACTION_USB_PERMISSION).setPackage(packageName),
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        manager.requestPermission(dev, pending)
     }
 
     private fun startSensor() {
-        val intent = Intent(this, SensorService::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            startForegroundService(intent)
-        } else {
-            startService(intent)
+        try {
+            val intent = Intent(this, SensorService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) {
+                startForegroundService(intent)
+            } else {
+                startService(intent)
+            }
+        } catch (e: Exception) {
+            StandLog.log("Sensordienst: ${e.message ?: e.javaClass.simpleName}")
+            ui {
+                if (::status.isInitialized) {
+                    status.text = "Sensordienst nicht gestartet: ${e.javaClass.simpleName}"
+                }
+            }
+        }
+    }
+
+    private fun bindWeb() {
+        try {
+            web.settings.javaScriptEnabled = true
+            web.settings.domStorageEnabled = true
+            web.settings.useWideViewPort = true
+            web.settings.loadWithOverviewMode = true
+            web.setBackgroundColor(0xFF000000.toInt())
+            web.webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    pageFailed = false
+                    ui { webError.visibility = View.GONE }
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (!pageFailed) ui { webError.visibility = View.GONE }
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (!request.isForMainFrame) return
+                    pageFailed = true
+                    val host = request.url?.host ?: request.url?.toString() ?: "?"
+                    val desc = error.description?.toString().orEmpty().ifBlank { "Code ${error.errorCode}" }
+                    ui { showWebError(webErrorLine(host, null, desc)) }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse,
+                ) {
+                    if (!request.isForMainFrame) return
+                    val code = errorResponse.statusCode
+                    if (code < 400) return
+                    pageFailed = true
+                    val host = request.url?.host ?: request.url?.toString() ?: "?"
+                    ui { showWebError(webErrorLine(host, code, errorResponse.reasonPhrase ?: "")) }
+                }
+            }
+        } catch (t: Throwable) {
+            pageFailed = true
+            showWebError("WebView nicht nutzbar: ${t.message ?: t.javaClass.simpleName}")
+        }
+    }
+
+    private fun alive(): Boolean = !isFinishing && !isDestroyed
+
+    private fun ui(block: () -> Unit) {
+        if (!alive()) return
+        runOnUiThread {
+            if (!alive()) return@runOnUiThread
+            try {
+                block()
+            } catch (e: Exception) {
+                StandLog.log("UI: ${e.message ?: e.javaClass.simpleName}")
+            }
         }
     }
 
     private fun hideBars() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.let { c ->
-                c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.insetsController?.let { c ->
+                    c.hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                    c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = (
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        or View.SYSTEM_UI_FLAG_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    )
             }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    or View.SYSTEM_UI_FLAG_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
+        } catch (_: Exception) {
         }
     }
 
     private fun showBars() {
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                window.insetsController?.show(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+            } else {
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            }
+        } catch (_: Exception) {
         }
     }
 

@@ -17,24 +17,7 @@ import (
 
 	"srdashboard/api"
 	"srdashboard/config"
-	_ "srdashboard/host/games/ansageduell"
-	_ "srdashboard/host/games/autorennen"
-	_ "srdashboard/host/games/bankoderrisiko"
-	_ "srdashboard/host/games/barrikade"
-	_ "srdashboard/host/games/biathlon"
-	_ "srdashboard/host/games/darts"
-	_ "srdashboard/host/games/foxontherun"
-	_ "srdashboard/host/games/kettenreaktion"
-	_ "srdashboard/host/games/kopokal"
-	_ "srdashboard/host/games/kronenduell"
-	_ "srdashboard/host/games/ludo"
-	_ "srdashboard/host/games/munitionstest"
-	_ "srdashboard/host/games/schiessgolf"
-	_ "srdashboard/host/games/schrumpfenderkreis"
-	_ "srdashboard/host/games/tannebaum"
-	_ "srdashboard/host/games/tauziehen"
-	_ "srdashboard/host/games/turmbau"
-	_ "srdashboard/host/games/zehnerbingo"
+	_ "srdashboard/host/games/all"
 	"srdashboard/host/loader"
 	"srdashboard/host/rangestate"
 	"srdashboard/recovery"
@@ -111,6 +94,7 @@ func main() {
 	}
 	udpListener.SetShotFilter(handlers)
 	attachTrace(udpListener, hub, st)
+	attachLane(udpListener, st, ps, hub)
 	udpListener.SetShotNotifier(func(rng int, shot state.Shot, shotIndex int) {
 		ps.OnShot(rng, shot, shotIndex)
 		// Only re-sync ready flags on warmup transitions — every shot used to
@@ -122,6 +106,7 @@ func main() {
 			// still sync once when a competition shot arrives after warmup.
 			ps.SyncLiveReadyIfArming()
 		}
+		udpListener.ReplyAimCal(st, rng)
 		if rs, ok := st.RangeSnapshot(rng); ok {
 			handlers.ObserveWettkampfShot(rs)
 			if ps.InReplay() {

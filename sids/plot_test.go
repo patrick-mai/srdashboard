@@ -18,7 +18,7 @@ func TestSeriesAndBahnPNG(t *testing.T) {
 	binary.LittleEndian.PutUint16(raw[0x2a:], 0x800+10)
 	binary.LittleEndian.PutUint16(raw[0x2c:], 0x800-4)
 	f32s, w4s, angs := seriesFrom([][]byte{raw})
-	if len(f32s) != 1 || f32s[0].X != float64(float32(1.5)) || f32s[0].Y != float64(float32(-2.25)) {
+	if len(f32s) != 1 || f32s[0].X != float64(float32(-2.25)) || f32s[0].Y != float64(float32(1.5)) {
 		t.Fatalf("f32 %+v", f32s)
 	}
 	empty := make([]byte, recordSize)

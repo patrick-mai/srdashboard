@@ -3,8 +3,10 @@
 ## sids
 
 - **Installation** — `install.sh` installiert den Arbeitsstand `sids` (Raspberry Pi, Linux, Windows). Das ist nicht main und nicht das abgeschlossene v0.5. `--meyton` gehört zu diesem Stand. Ein v0.6-Release gibt es noch nicht.
-- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen SCATT Basic und zeichnen den Zielweg. Er zählt nicht als Schuss.
+- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen **SCATT Basic** und zeichnen den Zielweg. Er zählt nicht als Schuss.
+- **SIDS Expert-Sensoren** — **SCATT MX-02** und **SCATT MX-W2** werden erkannt und in Einstellungen/`-sensor` gewählt (`auto|basic|mx02|mxw2`, optional `-expert-host` für MX-W2 Wi‑Fi). Live-Protokoll noch ausstehend (Captures mit Scatt Expert); die Basic-Befehlsliste läuft nicht gegen Expert-PIDs. „USB MX sensor“ bleibt nur Bus-Kennung, kein Modellname.
 - **Meyton** — `meyton-poll` liest die Shootmaster-Datenbank und schickt neue Treffer an die Displays.
+- **Aufräumen** — Alten Datenbank-Stub entfernt, Host- und Frontend-Code aufgeteilt. Plugins bleiben eigenständig.
 
 ## v0.6
 

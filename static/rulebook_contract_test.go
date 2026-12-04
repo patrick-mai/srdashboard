@@ -82,7 +82,7 @@ func TestRulebookOverlayMatchesQRModal(t *testing.T) {
 		"index must load rulebook.js or the overlay never opens")
 	js := readRepoFile(t, "static", "rulebook.js")
 	mustContain(t, js, "qr-result-modal",
-		"rulebook overlay must reuse the QR modal chrome so hall lighting/theme stay consistent")
+		"rulebook overlay must reuse the QR modal chrome so Masterdisplay lighting/theme stay consistent")
 	mustContain(t, js, "rulebook-dialog",
 		"rulebook dialog class drives the wider text overlay")
 	mustContain(t, js, "window.SRRulebook",

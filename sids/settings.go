@@ -8,19 +8,22 @@ import (
 )
 
 type appSettings struct {
-	Out   string `json:"out"`
-	Range int    `json:"range"`
-	Hz    int    `json:"hz"`
-	Face  string `json:"face"`
-	Full  bool   `json:"full"`
+	Out        string `json:"out"`
+	Range      int    `json:"range"`
+	Hz         int    `json:"hz"`
+	Face       string `json:"face"`
+	Full       bool   `json:"full"`
+	Sensor     string `json:"sensor"`
+	ExpertHost string `json:"expertHost"`
 }
 
 func defaultSettings() appSettings {
 	return appSettings{
-		Out:   "192.168.0.101:5000",
-		Range: 1,
-		Hz:    10,
-		Face:  "lg",
+		Out:    "192.168.0.101:5000",
+		Range:  1,
+		Hz:     10,
+		Face:   "lg",
+		Sensor: string(SensorAuto),
 	}
 }
 
@@ -43,6 +46,8 @@ func (s *appSettings) normalize() {
 	default:
 		s.Face = "lg"
 	}
+	s.Sensor = string(parseSensorMode(s.Sensor))
+	s.ExpertHost = strings.TrimSpace(s.ExpertHost)
 }
 
 func loadSettings(path string) appSettings {
@@ -96,6 +101,19 @@ func (c *liveCfg) setView(face string, full bool) {
 	c.mu.Lock()
 	c.Face, c.Full = face, full
 	c.mu.Unlock()
+}
+
+func (c *liveCfg) setSensor(mode SensorMode, host string) {
+	c.mu.Lock()
+	c.Sensor = string(mode)
+	c.ExpertHost = strings.TrimSpace(host)
+	c.mu.Unlock()
+}
+
+func (c *liveCfg) sensor() (SensorMode, string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return parseSensorMode(c.Sensor), c.ExpertHost
 }
 
 func (c *liveCfg) snapshot() appSettings {

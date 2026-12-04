@@ -9,24 +9,7 @@ import (
 	"testing"
 
 	"srdashboard/config"
-	_ "srdashboard/host/games/ansageduell"
-	_ "srdashboard/host/games/autorennen"
-	_ "srdashboard/host/games/bankoderrisiko"
-	_ "srdashboard/host/games/barrikade"
-	_ "srdashboard/host/games/biathlon"
-	_ "srdashboard/host/games/darts"
-	_ "srdashboard/host/games/foxontherun"
-	_ "srdashboard/host/games/kettenreaktion"
-	_ "srdashboard/host/games/kopokal"
-	_ "srdashboard/host/games/kronenduell"
-	_ "srdashboard/host/games/ludo"
-	_ "srdashboard/host/games/munitionstest"
-	_ "srdashboard/host/games/schiessgolf"
-	_ "srdashboard/host/games/schrumpfenderkreis"
-	_ "srdashboard/host/games/tannebaum"
-	_ "srdashboard/host/games/tauziehen"
-	_ "srdashboard/host/games/turmbau"
-	_ "srdashboard/host/games/zehnerbingo"
+	_ "srdashboard/host/games/all"
 	"srdashboard/host/loader"
 	"srdashboard/host/rangestate"
 	"srdashboard/state"
@@ -91,7 +74,7 @@ func TestActiveGamePluginIncludesRulebookURL(t *testing.T) {
 	got, _ := list[0]["rulebookUrl"].(string)
 	want := "/plugins/" + id + "/rulebook.json"
 	if got != want {
-		t.Fatalf("rulebookUrl=%q want %q — hall Regeln overlay would 404 or stay hidden", got, want)
+		t.Fatalf("rulebookUrl=%q want %q — Masterdisplay Regeln overlay would 404 or stay hidden", got, want)
 	}
 }
 

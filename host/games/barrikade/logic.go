@@ -221,7 +221,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 	} else if blocked {
 		mark.Note = "Mauer — 10.0 hebt sie"
 		gs.pushShot(mark)
-		gs.StatusLine = fmt.Sprintf("%s steht vor der Mauer", playerLabel(p))
+		gs.StatusLine = fmt.Sprintf("%s steht vor der Mauer", gameutil.PlayerLabel(p.ShooterName, p.RangeNum))
 		events = append(events, logicapi.PluginEvent{Type: "blocked", Data: map[string]any{"rangeNum": p.RangeNum, "cell": p.Cell}})
 		return marshalWithEvents(gs, events)
 	}
@@ -238,7 +238,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 	events = append(events, logicapi.PluginEvent{Type: "walk", Data: map[string]any{
 		"rangeNum": p.RangeNum, "cell": p.Cell, "lifted": lifted,
 	}})
-	gs.StatusLine = fmt.Sprintf("%s auf Feld %d", playerLabel(p), p.Cell)
+	gs.StatusLine = fmt.Sprintf("%s auf Feld %d", gameutil.PlayerLabel(p.ShooterName, p.RangeNum), p.Cell)
 
 	if p.Cell >= gs.Citadel {
 		p.Cell = gs.Citadel
@@ -246,7 +246,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 		if gs.WinnerRange == 0 {
 			gs.WinnerRange = p.RangeNum
 			gs.Phase = gameutil.PhaseFinished
-			gs.StatusLine = fmt.Sprintf("%s erreicht die Burg!", playerLabel(p))
+			gs.StatusLine = fmt.Sprintf("%s erreicht die Burg!", gameutil.PlayerLabel(p.ShooterName, p.RangeNum))
 			events = append(events, logicapi.PluginEvent{Type: "win", Data: map[string]any{"rangeNum": p.RangeNum}})
 			events = append(events, logicapi.PluginEvent{Type: "match_finished", Data: map[string]any{"winnerRange": p.RangeNum}})
 		}
@@ -373,7 +373,7 @@ func playerVM(p *Player, gs *GameState) map[string]any {
 	}
 	return map[string]any{
 		"rangeNum": p.RangeNum, "active": p.Active, "seated": p.Seated, "ready": p.Ready,
-		"shooterName": p.ShooterName, "color": p.Color, "label": playerLabel(p),
+		"shooterName": p.ShooterName, "color": p.Color, "label": gameutil.PlayerLabel(p.ShooterName, p.RangeNum),
 		"cell": p.Cell, "finished": p.Finished, "hint": hint, "blocked": blocked,
 	}
 }
@@ -388,13 +388,6 @@ func shotVM(s ShotMark, gs *GameState) map[string]any {
 		"result": s.Result, "note": s.Note, "x": s.X, "y": s.Y,
 		"distance": s.Distance, "fullValue": s.FullValue, "color": color,
 	}
-}
-
-func playerLabel(p *Player) string {
-	if p.ShooterName != "" {
-		return p.ShooterName
-	}
-	return "Stand " + gameutil.Itoa(p.RangeNum)
 }
 
 func (gs *GameState) isBarricade(cell int) bool {
@@ -711,11 +704,7 @@ func (gs *GameState) openCompetitionField() {
 }
 
 func marshalState(gs *GameState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(gs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(gs)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
@@ -736,8 +725,7 @@ func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
 }
 
 func marshalWithEvents(gs *GameState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(gs)
-	return st, events, err
+	return gameutil.MarshalWithEvents(gs, events)
 }
 
 var _ logicapi.ExtendedLogic = (*Logic)(nil)

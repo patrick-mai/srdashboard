@@ -27,20 +27,10 @@ const (
 	ModeEinzel = "einzel"
 	ModeTeam   = "team"
 
-	PhaseWarmup   = "warmup"
-	PhaseArming   = "arming"
-	PhasePlaying  = "playing"
-	PhaseFinished = "finished"
-
 	ResultOwn  = "own"
 	ResultGift = "gift"
 	ResultMiss = "miss"
 )
-
-var laneColors = []string{
-	"#2f6b3a", "#c45c26", "#1f4e79", "#8b4513",
-	"#4a7c59", "#b8860b", "#5c4033", "#2e5a4c",
-}
 
 type Logic struct {
 	manifest *loader.Manifest
@@ -76,28 +66,6 @@ func (l *Logic) Version() string {
 		return l.manifest.Version
 	}
 	return "1.0.0"
-}
-
-func (l *Logic) DefaultConfig() map[string]any { return defaultConfig(l.mode) }
-
-func (l *Logic) ConfigSchema() map[string]any {
-	return map[string]any{
-		"type": "object",
-		"properties": map[string]any{
-			"autoStartWhenAllReady": map[string]any{"type": "boolean"},
-			"defaultTargetProfile":  map[string]any{"type": "string"},
-			"teamAssignments":       map[string]any{"type": "object"},
-		},
-	}
-}
-
-func defaultConfig(mode string) map[string]any {
-	return map[string]any{
-		"mode":                  mode,
-		"autoStartWhenAllReady": true,
-		"defaultTargetProfile":  "air_rifle_10m",
-		"teamAssignments":       map[string]any{},
-	}
 }
 
 // Shooter is a physical range / lane.
@@ -160,9 +128,9 @@ func (l *Logic) Init(cfg map[string]any) (logicapi.SessionState, error) {
 		merged[k] = v
 	}
 	merged["mode"] = l.mode
-	n := cfgInt(merged, "numRanges", 6)
+	n := gameutil.CfgInt(merged, "numRanges", 6)
 	gs := &GameState{
-		Phase:      PhaseWarmup,
+		Phase:      gameutil.PhaseWarmup,
 		Mode:       l.mode,
 		NumRanges:  n,
 		Config:     merged,
@@ -173,11 +141,11 @@ func (l *Logic) Init(cfg map[string]any) (logicapi.SessionState, error) {
 		StatusLine: "Einschießen — danach Tannebaum",
 	}
 	for i := 1; i <= n; i++ {
-		gs.Shooters[itoa(i)] = &Shooter{
+		gs.Shooters[gameutil.Itoa(i)] = &Shooter{
 			RangeNum:  i,
 			Active:    true,
 			WasWarmup: true,
-			Color:     laneColors[(i-1)%len(laneColors)],
+			Color:     gameutil.LaneColor(i),
 		}
 	}
 	gs.applyMembership(merged)
@@ -209,7 +177,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 		gs.applyInactiveList(ctx.InactiveRanges)
 	}
 
-	sh := gs.Shooters[itoa(ctx.RangeNum)]
+	sh := gs.Shooters[gameutil.Itoa(ctx.RangeNum)]
 	if sh == nil || !sh.Active {
 		return marshalWithEvents(gs, nil)
 	}
@@ -228,16 +196,16 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 	if openNow {
 		gs.openCompetitionField()
 		events = append(events, logicapi.PluginEvent{Type: "ready", Data: map[string]any{"rangeNum": ctx.RangeNum}})
-		if gs.Phase == PhaseArming && cfgBool(gs.Config, "autoStartWhenAllReady", true) && gs.allReady() {
+		if gs.Phase == gameutil.PhaseArming && gameutil.CfgBool(gs.Config, "autoStartWhenAllReady", true) && gs.allReady() {
 			events = append(events, gs.beginPlay()...)
-		} else if gs.Phase == PhaseArming {
+		} else if gs.Phase == gameutil.PhaseArming {
 			gs.StartBlockedReason = gs.blockReason()
 		}
 	}
 
-	raw := rawShotValue(ctx.Shot.DecValue, ctx.Shot.FullValue)
+	raw := gameutil.RawShotValue(ctx.Shot.DecValue, ctx.Shot.FullValue)
 
-	if gs.Phase != PhasePlaying {
+	if gs.Phase != gameutil.PhasePlaying {
 		return marshalWithEvents(gs, events)
 	}
 
@@ -337,25 +305,25 @@ func (l *Logic) Control(sess logicapi.SessionState, action string, params map[st
 	switch action {
 	case "sync_live":
 		gs.applyLive(params)
-		if gs.Phase == PhaseWarmup || gs.Phase == PhaseArming {
-			if gs.anyReady() && gs.Phase == PhaseWarmup {
-				gs.Phase = PhaseArming
+		if gs.Phase == gameutil.PhaseWarmup || gs.Phase == gameutil.PhaseArming {
+			if gs.anyReady() && gs.Phase == gameutil.PhaseWarmup {
+				gs.Phase = gameutil.PhaseArming
 			}
-			if gs.Phase == PhaseArming && cfgBool(gs.Config, "autoStartWhenAllReady", true) && gs.allReady() {
+			if gs.Phase == gameutil.PhaseArming && gameutil.CfgBool(gs.Config, "autoStartWhenAllReady", true) && gs.allReady() {
 				events = append(events, gs.beginPlay()...)
 			} else {
 				gs.StartBlockedReason = gs.blockReason()
 			}
 		}
 	case "start":
-		if gs.Phase == PhaseWarmup || gs.Phase == PhaseArming || gs.Phase == PhasePlaying {
+		if gs.Phase == gameutil.PhaseWarmup || gs.Phase == gameutil.PhaseArming || gs.Phase == gameutil.PhasePlaying {
 			events = append(events, gs.beginPlay()...)
 		}
 	case "set_team":
 		if gs.Mode != ModeTeam {
 			return marshalWithEvents(gs, events)
 		}
-		rn := cfgInt(params, "rangeNum", 0)
+		rn := gameutil.CfgInt(params, "rangeNum", 0)
 		team := strings.ToLower(strings.TrimSpace(fmt.Sprint(params["team"])))
 		if rn < 1 || rn > gs.NumRanges {
 			return marshalWithEvents(gs, events)
@@ -371,7 +339,7 @@ func (l *Logic) Control(sess logicapi.SessionState, action string, params map[st
 		if gs.TeamPicks == nil {
 			gs.TeamPicks = map[string]string{}
 		}
-		gs.TeamPicks[itoa(rn)] = team
+		gs.TeamPicks[gameutil.Itoa(rn)] = team
 		gs.rebuildContenders()
 		gs.StatusLine = fmt.Sprintf("Stand %d → Team %s", rn, strings.ToUpper(team))
 		events = append(events, logicapi.PluginEvent{Type: "team_pick", Data: map[string]any{
@@ -387,100 +355,6 @@ func (l *Logic) Control(sess logicapi.SessionState, action string, params map[st
 		return marshalWithEvents(gs2, []logicapi.PluginEvent{{Type: "reset"}})
 	}
 	return marshalWithEvents(gs, events)
-}
-
-func (l *Logic) ViewModel(sess logicapi.SessionState, rangeNum int) (map[string]any, error) {
-	gs, err := unmarshalState(sess)
-	if err != nil {
-		return nil, err
-	}
-	if gs.Mode == "" {
-		gs.Mode = l.mode
-	}
-	gs.ensure()
-
-	contenders := make([]map[string]any, 0, len(gs.Contenders))
-	ids := make([]string, 0, len(gs.Contenders))
-	for id := range gs.Contenders {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	for _, id := range ids {
-		contenders = append(contenders, contenderVM(gs.Contenders[id]))
-	}
-
-	shooters := make([]map[string]any, 0, gs.NumRanges)
-	for i := 1; i <= gs.NumRanges; i++ {
-		sh := gs.Shooters[itoa(i)]
-		if sh == nil {
-			continue
-		}
-		shooters = append(shooters, shooterVM(sh))
-	}
-
-	recent := gs.recentShots(5)
-	recentVM := make([]map[string]any, 0, len(recent))
-	for _, s := range recent {
-		recentVM = append(recentVM, shotVM(s, gs))
-	}
-
-	me := gs.Shooters[itoa(rangeNum)]
-	var meVM map[string]any
-	if me != nil {
-		meVM = shooterVM(me)
-	}
-	myTree := gs.contenderForRange(rangeNum)
-	var myTreeVM map[string]any
-	if myTree != nil {
-		myTreeVM = contenderVM(myTree)
-	}
-
-	var lastOwn, lastForeign map[string]any
-	for i := len(gs.Shots) - 1; i >= 0; i-- {
-		s := gs.Shots[i]
-		if lastOwn == nil && s.RangeNum == rangeNum {
-			lastOwn = shotVM(s, gs)
-		}
-		if lastForeign == nil && s.RangeNum != rangeNum {
-			lastForeign = shotVM(s, gs)
-		}
-		if lastOwn != nil && lastForeign != nil {
-			break
-		}
-	}
-
-	stageMeta := make([]map[string]any, 0, len(stageSpecs()))
-	for _, sp := range stageSpecs() {
-		stageMeta = append(stageMeta, map[string]any{
-			"id": sp.ID, "label": sp.Label, "min": sp.Min, "max": sp.Max, "step": sp.Step,
-		})
-	}
-
-	return map[string]any{
-		"pluginId": l.ID(),
-		"kind":     "game",
-		"mode":     "shared",
-		"label":    l.Label(),
-		"rangeNum": rangeNum,
-		"tree": map[string]any{
-			"gameMode":             gs.Mode,
-			"phase":                gs.Phase,
-			"statusLine":           gs.StatusLine,
-			"startBlockedReason":   gs.StartBlockedReason,
-			"winnerId":             gs.WinnerID,
-			"contenders":           contenders,
-			"shooters":             shooters,
-			"recentShots":          recentVM,
-			"stageMeta":            stageMeta,
-			"teamPicks":            gs.TeamPicks,
-			"canPickTeam":          gs.Mode == ModeTeam && gs.Phase != PhaseFinished,
-			"defaultTargetProfile": cfgString(gs.Config, "defaultTargetProfile", "air_rifle_10m"),
-		},
-		"me":          meVM,
-		"myTree":      myTreeVM,
-		"lastOwn":     lastOwn,
-		"lastForeign": lastForeign,
-	}, nil
 }
 
 func (gs *GameState) afterStrike(c *Contender) {
@@ -500,7 +374,7 @@ func (gs *GameState) afterStrike(c *Contender) {
 	c.FinishOrder = gs.FinishCount
 	if gs.WinnerID == "" {
 		gs.WinnerID = c.ID
-		gs.Phase = PhaseFinished
+		gs.Phase = gameutil.PhaseFinished
 		gs.StatusLine = fmt.Sprintf("%s hat den Tannebaum geräumt!", c.Label)
 	}
 }
@@ -512,7 +386,7 @@ func (gs *GameState) finishEvents(c *Contender) []logicapi.PluginEvent {
 	ev := []logicapi.PluginEvent{{Type: "cleared", Data: map[string]any{
 		"contenderId": c.ID, "winner": gs.WinnerID == c.ID,
 	}}}
-	if gs.Phase == PhaseFinished && gs.WinnerID == c.ID {
+	if gs.Phase == gameutil.PhaseFinished && gs.WinnerID == c.ID {
 		ev = append(ev, logicapi.PluginEvent{Type: "match_finished", Data: map[string]any{
 			"winnerId": gs.WinnerID,
 		}})
@@ -583,7 +457,7 @@ func totalRemaining(c *Contender) int {
 
 func (gs *GameState) beginPlay() []logicapi.PluginEvent {
 	gs.rebuildContenders()
-	gs.Phase = PhasePlaying
+	gs.Phase = gameutil.PhasePlaying
 	gs.WinnerID = ""
 	gs.FinishCount = 0
 	gs.Shots = nil
@@ -625,28 +499,28 @@ func (gs *GameState) rebuildContenders() {
 		oldA := gs.Contenders["team-a"]
 		oldB := gs.Contenders["team-b"]
 		teamA := &Contender{
-			ID: "team-a", Label: "Team A", Color: laneColors[0],
+			ID: "team-a", Label: "Team A", Color: gameutil.LaneColors[0],
 			RangeNums: []int{}, Stages: freshStages(), CurrentStage: StageA,
 		}
 		teamB := &Contender{
-			ID: "team-b", Label: "Team B", Color: laneColors[1],
+			ID: "team-b", Label: "Team B", Color: gameutil.LaneColors[1],
 			RangeNums: []int{}, Stages: freshStages(), CurrentStage: StageA,
 		}
 		// Keep tree progress when only membership changes.
-		if oldA != nil && (gs.Phase == PhasePlaying || gs.Phase == PhaseFinished) {
+		if oldA != nil && (gs.Phase == gameutil.PhasePlaying || gs.Phase == gameutil.PhaseFinished) {
 			teamA.Stages = oldA.Stages
 			teamA.CurrentStage = oldA.CurrentStage
 			teamA.Finished = oldA.Finished
 			teamA.FinishOrder = oldA.FinishOrder
 		}
-		if oldB != nil && (gs.Phase == PhasePlaying || gs.Phase == PhaseFinished) {
+		if oldB != nil && (gs.Phase == gameutil.PhasePlaying || gs.Phase == gameutil.PhaseFinished) {
 			teamB.Stages = oldB.Stages
 			teamB.CurrentStage = oldB.CurrentStage
 			teamB.Finished = oldB.Finished
 			teamB.FinishOrder = oldB.FinishOrder
 		}
 		for i := 1; i <= gs.NumRanges; i++ {
-			sh := gs.Shooters[itoa(i)]
+			sh := gs.Shooters[gameutil.Itoa(i)]
 			if sh == nil || !sh.Active {
 				continue
 			}
@@ -674,12 +548,12 @@ func (gs *GameState) rebuildContenders() {
 	// Einzel: one tree per active range
 	next := map[string]*Contender{}
 	for i := 1; i <= gs.NumRanges; i++ {
-		sh := gs.Shooters[itoa(i)]
+		sh := gs.Shooters[gameutil.Itoa(i)]
 		if sh == nil || !sh.Active {
 			continue
 		}
-		id := "r" + itoa(i)
-		label := "Stand " + itoa(i)
+		id := "r" + gameutil.Itoa(i)
+		label := "Stand " + gameutil.Itoa(i)
 		if sh.ShooterName != "" {
 			label = sh.ShooterName
 		}
@@ -687,7 +561,7 @@ func (gs *GameState) rebuildContenders() {
 			ID: id, Label: label, Color: sh.Color,
 			RangeNums: []int{i}, Stages: freshStages(), CurrentStage: StageA,
 		}
-		if old, ok := gs.Contenders[id]; ok && old != nil && gs.Phase == PhasePlaying {
+		if old, ok := gs.Contenders[id]; ok && old != nil && gs.Phase == gameutil.PhasePlaying {
 			c.Stages = old.Stages
 			c.CurrentStage = old.CurrentStage
 			c.Finished = old.Finished
@@ -701,7 +575,7 @@ func (gs *GameState) rebuildContenders() {
 
 // teamKeyForRange returns "a" or "b". Runtime TeamPicks win over config, then odd/even.
 func (gs *GameState) teamKeyForRange(rangeNum int, assignments map[string]any) string {
-	key := itoa(rangeNum)
+	key := gameutil.Itoa(rangeNum)
 	if gs.TeamPicks != nil {
 		if v, ok := gs.TeamPicks[key]; ok {
 			switch strings.ToLower(strings.TrimSpace(v)) {
@@ -729,7 +603,7 @@ func (gs *GameState) teamKeyForRange(rangeNum int, assignments map[string]any) s
 }
 
 func (gs *GameState) contenderForRange(rangeNum int) *Contender {
-	sh := gs.Shooters[itoa(rangeNum)]
+	sh := gs.Shooters[gameutil.Itoa(rangeNum)]
 	if sh == nil {
 		return nil
 	}
@@ -747,10 +621,10 @@ func (gs *GameState) ensure() {
 		gs.NumRanges = 6
 	}
 	for i := 1; i <= gs.NumRanges; i++ {
-		if gs.Shooters[itoa(i)] == nil {
-			gs.Shooters[itoa(i)] = &Shooter{
+		if gs.Shooters[gameutil.Itoa(i)] == nil {
+			gs.Shooters[gameutil.Itoa(i)] = &Shooter{
 				RangeNum: i, Active: true, WasWarmup: true,
-				Color: laneColors[(i-1)%len(laneColors)],
+				Color: gameutil.LaneColor(i),
 			}
 		}
 	}
@@ -786,7 +660,7 @@ func (gs *GameState) anyReady() bool {
 func (gs *GameState) blockReason() string {
 	missing := []int{}
 	for i := 1; i <= gs.NumRanges; i++ {
-		sh := gs.Shooters[itoa(i)]
+		sh := gs.Shooters[gameutil.Itoa(i)]
 		if sh == nil || !sh.Active {
 			continue
 		}
@@ -801,10 +675,10 @@ func (gs *GameState) blockReason() string {
 }
 
 func (gs *GameState) refreshStatus() {
-	if gs.Phase == PhaseFinished {
+	if gs.Phase == gameutil.PhaseFinished {
 		return
 	}
-	if gs.Phase != PhasePlaying {
+	if gs.Phase != gameutil.PhasePlaying {
 		return
 	}
 	gs.StatusLine = "Tannebaum läuft"
@@ -817,32 +691,18 @@ func (gs *GameState) pushShot(m ShotMark) {
 	}
 }
 
-func (gs *GameState) recentShots(n int) []ShotMark {
-	if n <= 0 || len(gs.Shots) == 0 {
-		return nil
-	}
-	if len(gs.Shots) <= n {
-		out := make([]ShotMark, len(gs.Shots))
-		copy(out, gs.Shots)
-		return out
-	}
-	out := make([]ShotMark, n)
-	copy(out, gs.Shots[len(gs.Shots)-n:])
-	return out
-}
-
 func (gs *GameState) applyLive(params map[string]any) {
 	if params == nil {
 		return
 	}
 	if n, ok := params["numRanges"]; ok {
-		gs.NumRanges = cfgInt(map[string]any{"n": n}, "n", gs.NumRanges)
+		gs.NumRanges = gameutil.CfgInt(map[string]any{"n": n}, "n", gs.NumRanges)
 		gs.ensure()
 	}
 	gs.applyMembership(params)
 	live, _ := params["live"].(map[string]any)
 	if live == nil {
-		if gs.Mode == ModeTeam || gs.Phase != PhasePlaying {
+		if gs.Mode == ModeTeam || gs.Phase != gameutil.PhasePlaying {
 			gs.rebuildContenders()
 		}
 		return
@@ -854,15 +714,15 @@ func (gs *GameState) applyLive(params map[string]any) {
 		}
 		rn, _ := strconv.Atoi(k)
 		if rn < 1 {
-			rn = cfgInt(m, "rangeNum", 0)
+			rn = gameutil.CfgInt(m, "rangeNum", 0)
 		}
 		if rn < 1 {
 			continue
 		}
-		sh := gs.Shooters[itoa(rn)]
+		sh := gs.Shooters[gameutil.Itoa(rn)]
 		if sh == nil {
-			sh = &Shooter{RangeNum: rn, Active: true, WasWarmup: true, Color: laneColors[(rn-1)%len(laneColors)]}
-			gs.Shooters[itoa(rn)] = sh
+			sh = &Shooter{RangeNum: rn, Active: true, WasWarmup: true, Color: gameutil.LaneColor(rn)}
+			gs.Shooters[gameutil.Itoa(rn)] = sh
 		}
 		if name, ok := m["shooterName"].(string); ok && name != "" {
 			sh.ShooterName = name
@@ -875,7 +735,7 @@ func (gs *GameState) applyLive(params map[string]any) {
 		}
 		sh.Active = gameutil.LiveActive(m, sh.Active)
 	}
-	if gs.Mode == ModeTeam || gs.Phase != PhasePlaying {
+	if gs.Mode == ModeTeam || gs.Phase != gameutil.PhasePlaying {
 		gs.rebuildContenders()
 	}
 }
@@ -901,7 +761,7 @@ func (gs *GameState) applyInactiveListFromSet(skip map[int]bool) {
 		gs.Config["inactiveRanges"] = list
 	}
 	for i := 1; i <= gs.NumRanges; i++ {
-		sh := gs.Shooters[itoa(i)]
+		sh := gs.Shooters[gameutil.Itoa(i)]
 		if sh != nil {
 			sh.Active = !skip[i]
 		}
@@ -917,93 +777,14 @@ func (gs *GameState) openCompetitionField() {
 		sh.WasWarmup = false
 		sh.Ready = true
 	}
-	if gs.Phase == PhaseWarmup {
-		gs.Phase = PhaseArming
+	if gs.Phase == gameutil.PhaseWarmup {
+		gs.Phase = gameutil.PhaseArming
 		gs.StatusLine = "Bereit — Tannebaum starten"
 	}
 }
 
-func contenderVM(c *Contender) map[string]any {
-	if c == nil {
-		return nil
-	}
-	stages := map[string]any{}
-	for _, sp := range stageSpecs() {
-		leaves := c.Stages[sp.ID]
-		items := make([]map[string]any, 0)
-		vals := make([]float64, 0, len(sp.Leaves))
-		for k := range sp.Leaves {
-			vals = append(vals, parseLeafKey(k))
-		}
-		sort.Float64s(vals)
-		for _, v := range vals {
-			k := leafKey(v)
-			rem := 0
-			if leaves != nil {
-				rem = leaves[k]
-			}
-			max := sp.Leaves[k]
-			items = append(items, map[string]any{
-				"value": v, "label": fmtLeaf(v), "remaining": rem, "max": max,
-				"cleared": rem <= 0,
-			})
-		}
-		stages[sp.ID] = map[string]any{
-			"id": sp.ID, "label": sp.Label,
-			"remaining": stageRemaining(leaves),
-			"cleared":   stageCleared(leaves),
-			"leaves":    items,
-			"active":    c.CurrentStage == sp.ID,
-		}
-	}
-	return map[string]any{
-		"id": c.ID, "label": c.Label, "color": c.Color,
-		"rangeNums": c.RangeNums, "currentStage": c.CurrentStage,
-		"finished": c.Finished, "finishOrder": c.FinishOrder,
-		"remaining": totalRemaining(c), "stages": stages,
-	}
-}
-
-func shooterVM(sh *Shooter) map[string]any {
-	if sh == nil {
-		return nil
-	}
-	team := ""
-	if sh.ContenderID == "team-a" {
-		team = "a"
-	} else if sh.ContenderID == "team-b" {
-		team = "b"
-	}
-	return map[string]any{
-		"rangeNum": sh.RangeNum, "active": sh.Active, "ready": sh.Ready,
-		"shooterName": sh.ShooterName, "discipline": sh.Discipline,
-		"color": sh.Color, "contenderId": sh.ContenderID, "team": team,
-	}
-}
-
-func shotVM(s ShotMark, gs *GameState) map[string]any {
-	color := ""
-	if sh := gs.Shooters[itoa(s.RangeNum)]; sh != nil {
-		color = sh.Color
-	}
-	return map[string]any{
-		"rangeNum": s.RangeNum, "contenderId": s.ContenderID, "targetId": s.TargetID,
-		"raw": s.Raw, "mapped": s.Mapped, "stageId": s.StageID, "result": s.Result,
-		"x": s.X, "y": s.Y, "distance": s.Distance, "fullValue": s.FullValue,
-		"color": color,
-	}
-}
-
-func fmtLeaf(v float64) string {
-	return fmtFloat1(v)
-}
-
 func marshalState(gs *GameState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(gs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(gs)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
@@ -1033,67 +814,5 @@ func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
 }
 
 func marshalWithEvents(gs *GameState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(gs)
-	return st, events, err
-}
-
-func cfgInt(m map[string]any, key string, def int) int {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	switch t := v.(type) {
-	case int:
-		return t
-	case int64:
-		return int(t)
-	case float64:
-		return int(t)
-	case json.Number:
-		i, err := t.Int64()
-		if err == nil {
-			return int(i)
-		}
-	case string:
-		i, err := strconv.Atoi(t)
-		if err == nil {
-			return i
-		}
-	}
-	return def
-}
-
-func cfgString(m map[string]any, key, def string) string {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	if s, ok := v.(string); ok {
-		return s
-	}
-	return def
-}
-
-func cfgBool(m map[string]any, key string, def bool) bool {
-	if m == nil {
-		return def
-	}
-	v, ok := m[key]
-	if !ok || v == nil {
-		return def
-	}
-	if b, ok := v.(bool); ok {
-		return b
-	}
-	return def
-}
-
-func itoa(i int) string {
-	return strconv.Itoa(i)
+	return gameutil.MarshalWithEvents(gs, events)
 }

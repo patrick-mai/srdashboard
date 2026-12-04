@@ -3,6 +3,7 @@ package foxontherun
 import (
 	"testing"
 
+	"srdashboard/host/games/gameutil"
 	"srdashboard/host/logicapi"
 	"srdashboard/state"
 )
@@ -77,7 +78,7 @@ func TestTerrainFoxRunawayDampensFox(t *testing.T) {
 	if eff.Kind != "dampen" || eff.Side != "fox" || eff.Amount <= 0 {
 		t.Fatalf("want fox dampen, got %+v", eff)
 	}
-	if eff.Amount > cfgFloat(cfg, "terrainDampMax", 1)+1e-9 {
+	if eff.Amount > gameutil.CfgFloat(cfg, "terrainDampMax", 1)+1e-9 {
 		t.Fatalf("damp exceeds max: %v", eff.Amount)
 	}
 	delta := applyTerrainToDelta(10, eff, true)

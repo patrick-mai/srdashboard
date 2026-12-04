@@ -1,5 +1,5 @@
 // Command meyton-poll reads the Meyton SSMDB2 MySQL database and sends each
-// new shot as an OpticScore UDP datagram. Run it once per hall. Every live
+// new shot as an OpticScore UDP datagram. Run it once for all displays. Every live
 // display already listens on the UDP port, so a broadcast reaches all of
 // them. Do not start a poller inside each display.
 //

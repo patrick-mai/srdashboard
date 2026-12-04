@@ -9,19 +9,17 @@ import (
 	"fmt"
 	"log"
 	"path/filepath"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
 	"unsafe"
 
+	"srdashboard/scattfile"
+
 	"golang.org/x/sys/windows"
 )
 
 const (
-	scattVID = 0x1224
-	scattPID = 0x1F01
-
 	bmVendorOut = 0x40
 	bmVendorIn  = 0xC0
 
@@ -44,7 +42,7 @@ var scattGUID = windows.GUID{
 	Data4: [8]byte{0xAB, 0x06, 0x4B, 0x9B, 0xF7, 0x51, 0x33, 0x4C},
 }
 
-var errNoSensor = errors.New("SCATT-Sensor (VID 1224 PID 1F01) nicht verbunden")
+var errNoSensor = errors.New("SCATT Basic (VID 1224 PID 1F01) nicht verbunden")
 
 var (
 	setupapi               = windows.NewLazySystemDLL("setupapi.dll")
@@ -92,21 +90,25 @@ type sensor struct {
 }
 
 type reader struct {
-	dev   *sensor
-	mu    sync.Mutex
-	pts   []point
-	epoch uint64
-	last  time.Time
-	dead  error
-	over  bool
-	stop  chan struct{}
-	done  chan struct{}
-	name  string
-	pre   time.Duration
-	post  time.Duration
-	cmd   func(*sensor) error
-	chain bool
-	aim   string
+	dev    *sensor
+	mu     sync.Mutex
+	pts    []point
+	shotAt int // index in pts, -1 until byte 0x35 marks the shot
+	epoch  uint64
+	last   time.Time
+	dead   error
+	over   bool
+	stop   chan struct{}
+	done   chan struct{}
+	name   string
+	pre    time.Duration
+	post   time.Duration
+	cmd    func(*sensor) error
+	chain  bool
+	aim    string
+	full   fullAim
+	saved  []scattfile.Shot
+	scattN uint64
 }
 
 type probeStep struct {
@@ -142,7 +144,8 @@ func openPhase(step probeStep) (*reader, error) {
 		pre:   step.pre,
 		post:  step.post,
 		cmd:   step.cmd,
-		chain: step.chain,
+		chain:  step.chain,
+		shotAt: -1,
 	}
 	go r.loop()
 	return r, nil
@@ -198,6 +201,15 @@ func (r *reader) current() (run, bool) {
 	return run{addr: r.epoch + 1, pts: pts}, true
 }
 
+func (r *reader) shotAtIndex() int {
+	if r == nil {
+		return -1
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.shotAt
+}
+
 func (r *reader) loop() {
 	defer close(r.done)
 	tal := &runTally{}
@@ -209,9 +221,10 @@ func (r *reader) loop() {
 	traceLog.printf("schritt %s, pipe %02x, puffer %d byte", r.name, r.dev.pipe, len(buf))
 	var reads, timeouts, parsed, unparsed, badLogged, badReads, emptyRun int
 	var lastSum, progress time.Time
-	var tr bahnTrack
+	tr := bahnTrack{breakAt: -1, holdBreak: -1}
 	seenMove := false
 	shotHeld := false
+	shotNoted := false
 	start := time.Now()
 	limit := r.pre + r.post
 	sent := r.cmd == nil
@@ -295,7 +308,16 @@ func (r *reader) loop() {
 		}
 		badReads = 0
 		reads++
-		pts := placePoints(parseStream(buf[:n]))
+		recs := parseStreamRecords(buf[:n])
+		pts := make([]point, len(recs))
+		raws := make([][]byte, len(recs))
+		shot := make([]bool, len(recs))
+		for i, rec := range recs {
+			pts[i] = rec.p
+			raws[i] = rec.raw
+			shot[i] = rec.shot
+		}
+		pts = placePoints(pts)
 		if len(pts) > 0 {
 			emptyRun = 0
 		} else if seenMove && !shotHeld {
@@ -305,7 +327,6 @@ func (r *reader) loop() {
 				seenMove = false
 				emptyRun = 0
 				tr.shot = true
-				r.rearmAfterShot()
 			}
 		}
 		tal.add(buf[:n], pts)
@@ -334,17 +355,43 @@ func (r *reader) loop() {
 		r.mu.Lock()
 		gap := !r.last.IsZero() && now.Sub(r.last) > 300*time.Millisecond
 		before := len(tr.pts)
-		replaced := tr.push(pts, gap)
+		prevBreak := tr.breakAt
+		replaced := tr.add(pts, shot, gap)
+		newShot := tr.breakAt >= 0 && (replaced || prevBreak < 0)
+		gen := int(r.epoch) + 1
 		if replaced {
+			r.full.closeInto(&r.saved)
 			r.epoch++
+			gen = int(r.epoch) + 1
+			shotNoted = false
 		}
+		if sh, ok := r.full.append(pts, raws, shot, now.UnixMilli(), gen); ok {
+			r.saved = append(r.saved, sh)
+		}
+		r.scattN++
 		r.pts = append([]point(nil), tr.pts...)
+		r.shotAt = tr.breakAt
 		if len(r.pts) > trackSamples {
-			r.pts = append([]point(nil), r.pts[len(r.pts)-trackSamples:]...)
+			drop := len(r.pts) - trackSamples
+			r.pts = append([]point(nil), r.pts[drop:]...)
 			tr.pts = append([]point(nil), r.pts...)
+			if tr.breakAt >= 0 {
+				tr.breakAt -= drop
+				if tr.breakAt < 0 {
+					tr.breakAt = -1
+				}
+			}
+			r.shotAt = tr.breakAt
 		}
 		r.last = now
 		r.mu.Unlock()
+		if newShot && !shotNoted {
+			shotNoted = true
+			tr.shot = true
+			r.setAim("shot")
+			log.Printf("Schuss.")
+			traceLog.printf("schuss")
+		}
 		if spread(tr.pts) >= bahnMove {
 			seenMove = true
 		}
@@ -670,15 +717,6 @@ func (s *sensor) regularShot(a3 []byte) error {
 		return err
 	}
 	return s.commitA6()
-}
-
-// rearmAfterShot marks the aim that just went quiet as the scored shot.
-// The calibration command is not repeated: that redrew the first trace
-// onto every later hole. The next aim is the next movement on the pipe.
-func (r *reader) rearmAfterShot() {
-	r.setAim("shot")
-	log.Printf("Schuss. Bahn bleibt.")
-	traceLog.printf("schuss, bahn bleibt")
 }
 
 var liveA3 []byte
@@ -1246,14 +1284,89 @@ func findSensorPath() (string, error) {
 		}
 	}
 	if verbose {
-		traceLog.printf("kein Sensor VID 1224 PID 1F01, %d Schnittstellen gesehen", seen)
+		traceLog.printf("kein SCATT Basic VID 1224 PID 1F01, %d Schnittstellen gesehen", seen)
 	}
 	return "", errNoSensor
 }
 
 func sensorPath(path string) bool {
-	u := strings.ToUpper(path)
-	return strings.Contains(u, "VID_1224") && strings.Contains(u, "PID_1F01")
+	_, pid, model, ok := classifyPath(path)
+	return ok && model == ModelBasic && pid == basicPID
+}
+
+type scattUSBDevice struct {
+	Path  string
+	VID   uint16
+	PID   uint16
+	Model Model
+}
+
+// listScattUSB walks WinUSB interfaces registered under the Basic GUID and
+// classifies every VID 1224 path. Expert sensors may use another GUID; until
+// captures fill that in, only devices on this interface list are visible.
+func listScattUSB() []scattUSBDevice {
+	r1, _, _ := syscall.SyscallN(procGetClassDevs.Addr(),
+		uintptr(unsafe.Pointer(&scattGUID)),
+		0,
+		0,
+		uintptr(windows.DIGCF_PRESENT|windows.DIGCF_DEVICEINTERFACE),
+	)
+	if syscall.Handle(r1) == syscall.InvalidHandle {
+		return nil
+	}
+	set := syscall.Handle(r1)
+	defer syscall.SyscallN(procDestroyDevInfo.Addr(), uintptr(set))
+
+	var out []scattUSBDevice
+	for i := uintptr(0); ; i++ {
+		data := spInterfaceData{cbSize: uint32(unsafe.Sizeof(spInterfaceData{}))}
+		enumOK, _, _ := syscall.SyscallN(procEnumInterfaces.Addr(),
+			uintptr(set),
+			0,
+			uintptr(unsafe.Pointer(&scattGUID)),
+			i,
+			uintptr(unsafe.Pointer(&data)),
+		)
+		if enumOK == 0 {
+			break
+		}
+		var need uint32
+		_, _, callErr := syscall.SyscallN(procGetInterfaceDetail.Addr(),
+			uintptr(set),
+			uintptr(unsafe.Pointer(&data)),
+			0,
+			0,
+			uintptr(unsafe.Pointer(&need)),
+			0,
+		)
+		if callErr != windows.ERROR_INSUFFICIENT_BUFFER || need < 8 {
+			continue
+		}
+		buf := make([]byte, need)
+		cb := uint32(8)
+		if unsafe.Sizeof(uintptr(0)) == 4 {
+			cb = 6
+		}
+		*(*uint32)(unsafe.Pointer(&buf[0])) = cb
+		r1, _, _ := syscall.SyscallN(procGetInterfaceDetail.Addr(),
+			uintptr(set),
+			uintptr(unsafe.Pointer(&data)),
+			uintptr(unsafe.Pointer(&buf[0])),
+			uintptr(need),
+			uintptr(unsafe.Pointer(&need)),
+			0,
+		)
+		if r1 == 0 {
+			continue
+		}
+		path := windows.UTF16PtrToString((*uint16)(unsafe.Pointer(&buf[4])))
+		vid, pid, model, match := classifyPath(path)
+		if !match {
+			continue
+		}
+		out = append(out, scattUSBDevice{Path: path, VID: vid, PID: pid, Model: model})
+	}
+	return out
 }
 
 func winBool(proc uintptr, args ...uintptr) error {

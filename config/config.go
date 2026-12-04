@@ -14,7 +14,6 @@ type Config struct {
 	// UDPForward resends each raw OpticScore datagram to host:port (another
 	// dashboard). Empty means off. A bare port is 127.0.0.1:port.
 	UDPForward    string  `xml:"udpForward"`
-	ODBCName      string  `xml:"odbcName"`
 	Ranges        int     `xml:"ranges"`
 	LayoutColumns int     `xml:"layoutColumns"` // number of panels per row (e.g. 4 → 4 in first row, 2 in second for 6 ranges)
 	Footer        Footer  `xml:"footer"`
@@ -25,7 +24,7 @@ type Config struct {
 // Plugins holds the plugin directory, site-active plugin, and optional version pins.
 type Plugins struct {
 	Dir    string      `xml:"dir,attr"`    // plugins/{id}/ — manifest, assets, config.xml
-	Active string      `xml:"active,attr"` // startup plugin id; hall switches do not rewrite this (default classic-range)
+	Active string      `xml:"active,attr"` // startup plugin id; Masterdisplay switches do not rewrite this (default classic-range)
 	Plugin []PluginRef `xml:"plugin"`
 }
 

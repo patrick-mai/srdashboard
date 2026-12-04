@@ -12,8 +12,23 @@ const recordSize = 0x37
 // SCATT Basic wraps some firmware versions as 0x88 plus a little-endian
 // length. The sensor record itself is 55 bytes: type 0, subtype 2, 3 or 5.
 // The float32 pair at offset 16 is the aim Basic copies into the sample.
+type rawPoint struct {
+	p    point
+	raw  []byte
+	shot bool
+}
+
 func parseStream(b []byte) []point {
-	var out []point
+	recs := parseStreamRecords(b)
+	out := make([]point, len(recs))
+	for i, rec := range recs {
+		out[i] = rec.p
+	}
+	return out
+}
+
+func parseStreamRecords(b []byte) []rawPoint {
+	var out []rawPoint
 	for len(b) > 0 {
 		if b[0] == 0x88 && len(b) >= 5 {
 			n := int(binary.LittleEndian.Uint32(b[1:5]))
@@ -21,13 +36,18 @@ func parseStream(b []byte) []point {
 				break
 			}
 			if p, ok := parseRecord(b[5 : 5+n]); ok {
-				out = append(out, p)
+				rec := b[5 : 5+n]
+				out = append(out, rawPoint{p: p, raw: append([]byte(nil), rec...), shot: shotMark(rec)})
 			}
 			b = b[5+n:]
 			continue
 		}
 		if p, ok := parseRecord(b); ok {
-			out = append(out, p)
+			n := recordSize
+			if len(b) < n {
+				n = len(b)
+			}
+			out = append(out, rawPoint{p: p, raw: append([]byte(nil), b[:n]...), shot: shotMark(b[:n])})
 			if len(b) < recordSize {
 				break
 			}
@@ -55,8 +75,11 @@ func aimFrameFromA3(a3 []byte) aimFrame {
 	return f
 }
 
+// place centers the sample and turns it onto the target. The sensor pair is
+// rotated against the target: moving left draws downward and moving up draws
+// to the right. Target X is the centered second float, target Y the first.
 func (f aimFrame) place(x, y float64) (float64, float64) {
-	return x - f.x, y - f.y
+	return y - f.y, x - f.x
 }
 
 // liveAim is set from the sensor's A3 reply before points are stored.
@@ -88,6 +111,12 @@ func parseRecord(b []byte) (point, bool) {
 		return point{}, false
 	}
 	return point{X: float64(x), Y: float64(y)}, true
+}
+
+// shotMark is the sample Basic treats as the shot. Byte 0x35 is 4 for one
+// or two samples while the aim float stays valid and the trace continues.
+func shotMark(b []byte) bool {
+	return len(b) > 0x35 && b[0x35] == 0x04
 }
 
 // formatRecord labels the fields Basic reads from one sensor packet.

@@ -3,11 +3,9 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"math"
 	"math/rand"
@@ -15,6 +13,7 @@ import (
 	"os"
 	"time"
 
+	"srdashboard/cmd/internal/simhttp"
 	"srdashboard/udp"
 )
 
@@ -45,7 +44,7 @@ func main() {
 	base := *httpBase
 	addr := fmt.Sprintf("%s:%d", *host, *port)
 
-	must(postJSON(base+"/api/plugins/activate", map[string]any{"id": "classic-range"}))
+	must(simhttp.PostJSON(base+"/api/plugins/activate", map[string]any{"id": "classic-range"}))
 	time.Sleep(200 * time.Millisecond)
 	for r := 1; r <= 6; r++ {
 		resp, err := http.Post(fmt.Sprintf("%s/api/live/reset?range=%d", base, r), "application/json", nil)
@@ -91,7 +90,7 @@ func main() {
 	}
 
 	time.Sleep(400 * time.Millisecond)
-	live, err := getJSON(base + "/api/live")
+	live, err := simhttp.GetJSON(base + "/api/live")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -177,33 +176,6 @@ func coords(rng *rand.Rand, dec float64) (x, y int, distance float64) {
 	y = int(math.Round(math.Sin(ang) * distance))
 	distance = math.Round(math.Hypot(float64(x), float64(y))*10) / 10
 	return
-}
-
-func postJSON(url string, body any) error {
-	data, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
-	resp, err := http.Post(url, "application/json", bytes.NewReader(data))
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("%s: %s %s", url, resp.Status, string(b))
-	}
-	return nil
-}
-
-func getJSON(url string) (map[string]any, error) {
-	resp, err := http.Get(url)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	var out map[string]any
-	return out, json.NewDecoder(resp.Body).Decode(&out)
 }
 
 func must(err error) {

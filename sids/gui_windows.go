@@ -55,28 +55,38 @@ const (
 	csHRedraw = 0x0002
 	csVRedraw = 0x0001
 
-	srcCopy     = 0x00CC0020
-	nullPen     = 8
-	nullBrush   = 5
-	dcBrush     = 18
-	transparent = 1
-	taCenter    = 6
-	taBaseline  = 24
-	colorWindow = 5
-	idOut       = 101
-	idRange     = 102
-	idHz        = 103
-	idApply     = 104
-	idFull      = 105
-	idStatus    = 106
-	idLG        = 201
-	idLP        = 202
-	idKK        = 203
+	srcCopy      = 0x00CC0020
+	nullPen      = 8
+	nullBrush    = 5
+	dcBrush      = 18
+	transparent  = 1
+	taCenter     = 6
+	taBaseline   = 24
+	colorWindow  = 5
+	idOut        = 101
+	idRange      = 102
+	idHz         = 103
+	idApply      = 104
+	idFull       = 105
+	idStatus     = 106
+	idLG         = 201
+	idLP         = 202
+	idKK         = 203
+	idSensorAuto = 210
+	idSensorBas  = 211
+	idSensorMX02 = 212
+	idSensorMXW2 = 213
+	idExpertHost = 214
+	idScattOpen  = 215
+	idScattPrev  = 216
+	idScattNext  = 217
+	idScattLive  = 218
 )
 
 var (
-	user32 = windows.NewLazySystemDLL("user32.dll")
-	gdi32  = windows.NewLazySystemDLL("gdi32.dll")
+	user32   = windows.NewLazySystemDLL("user32.dll")
+	gdi32    = windows.NewLazySystemDLL("gdi32.dll")
+	comdlg32 = windows.NewLazySystemDLL("comdlg32.dll")
 
 	pRegisterClass      = user32.NewProc("RegisterClassExW")
 	pCreateWindowEx     = user32.NewProc("CreateWindowExW")
@@ -104,6 +114,9 @@ var (
 	pLoadCursor         = user32.NewProc("LoadCursorW")
 	pLoadIcon           = user32.NewProc("LoadIconW")
 	pGetSystemMetrics   = user32.NewProc("GetSystemMetrics")
+	pEnableWindow       = user32.NewProc("EnableWindow")
+	pGetOpenFileName    = comdlg32.NewProc("GetOpenFileNameW")
+	pCommDlgError       = comdlg32.NewProc("CommDlgExtendedError")
 	pGetDpiForSystem    = user32.NewProc("GetDpiForSystem")
 	pSetProcessDPIAware = user32.NewProc("SetProcessDPIAware")
 	pFillRect           = user32.NewProc("FillRect")
@@ -208,22 +221,33 @@ var (
 	uiReady      bool
 	settingsFile string
 
-	edOut, edRange, edHz uintptr
-	edStatus             uintptr
-	chkFull              uintptr
-	radLG, radLP, radKK  uintptr
+	edOut, edRange, edHz, edExpertHost uintptr
+	edStatus                           uintptr
+	chkFull                            uintptr
+	radLG, radLP, radKK                uintptr
+	radSensAuto, radSensBas            uintptr
+	radSensMX02, radSensMXW2           uintptr
+	btnScatt, btnShotPrev, btnShotNext uintptr
+	btnSensor                          uintptr
 
-	framePts   []point
-	frameFace  faceSpec
-	frameFull  bool
-	frameHalf  float64
-	heldHalf   float64
-	heldFull   bool
-	heldFace   string
-	haveHold   bool
-	lastHead   string
-	lastStatus string
-	lastStatAt time.Time
+	framePts    []point
+	frameBreak  int
+	frameFace   faceSpec
+	frameFull   bool
+	frameHalf   float64
+	review      scattView
+	reviewOn    bool
+	reviewGen   int
+	heldReview  int
+	reviewPts   []point
+	reviewBreak int
+	heldHalf    float64
+	heldFull    bool
+	heldFace    string
+	haveHold    bool
+	lastHead    string
+	lastStatus  string
+	lastStatAt  time.Time
 
 	uiCancel func()
 )
@@ -308,12 +332,31 @@ func runWindow(cfg *liveCfg, sess *sessionState, cancel func()) error {
 	edRange = child("EDIT", strconv.Itoa(cfg.Range), editStyle|esNumber, idRange)
 	edHz = child("EDIT", strconv.Itoa(cfg.Hz), editStyle|esNumber, idHz)
 	child("BUTTON", "Übernehmen", wsChild|wsVisible|wsTabStop|bsDefPush, idApply)
+	radSensAuto = child("BUTTON", "Automatisch", wsChild|wsVisible|wsTabStop|wsGroup|bsAutoRadio, idSensorAuto)
+	radSensBas = child("BUTTON", "SCATT Basic", wsChild|wsVisible|wsTabStop|bsAutoRadio, idSensorBas)
+	radSensMX02 = child("BUTTON", "SCATT MX-02", wsChild|wsVisible|wsTabStop|bsAutoRadio, idSensorMX02)
+	radSensMXW2 = child("BUTTON", "SCATT MX-W2", wsChild|wsVisible|wsTabStop|bsAutoRadio, idSensorMXW2)
+	edExpertHost = child("EDIT", cfg.ExpertHost, editStyle, idExpertHost)
 	radLG = child("BUTTON", "Luftgewehr", wsChild|wsVisible|wsTabStop|wsGroup|bsAutoRadio, idLG)
 	radLP = child("BUTTON", "Luftpistole", wsChild|wsVisible|wsTabStop|bsAutoRadio, idLP)
 	radKK = child("BUTTON", "Kleinkaliber", wsChild|wsVisible|wsTabStop|bsAutoRadio, idKK)
 	chkFull = child("BUTTON", "Ganze Scheibe", wsChild|wsVisible|wsTabStop|wsGroup|bsAutoCheckbox, idFull)
+	btnScatt = child("BUTTON", "Scatt-Datei", wsChild|wsVisible|wsTabStop, idScattOpen)
+	btnShotPrev = child("BUTTON", "Zurück", wsChild|wsVisible|wsTabStop, idScattPrev)
+	btnShotNext = child("BUTTON", "Weiter", wsChild|wsVisible|wsTabStop, idScattNext)
+	btnSensor = child("BUTTON", "Sensor anzeigen", wsChild|wsVisible|wsTabStop, idScattLive)
 	edStatus = child("EDIT", "", wsChild|wsVisible|wsBorder|esMultiline|esReadOnly|esAutoVScroll, idStatus)
 
+	switch parseSensorMode(cfg.Sensor) {
+	case SensorBasic:
+		check(radSensBas, true)
+	case SensorMX02:
+		check(radSensMX02, true)
+	case SensorMXW2:
+		check(radSensMXW2, true)
+	default:
+		check(radSensAuto, true)
+	}
 	switch cfg.Face {
 	case "lp":
 		check(radLP, true)
@@ -325,9 +368,15 @@ func runWindow(cfg *liveCfg, sess *sessionState, cancel func()) error {
 	if cfg.Full {
 		check(chkFull, true)
 	}
-	for _, h := range []uintptr{edOut, edRange, edHz, radLG, radLP, radKK, chkFull, edStatus} {
+	for _, h := range []uintptr{
+		edOut, edRange, edHz, edExpertHost,
+		radSensAuto, radSensBas, radSensMX02, radSensMXW2,
+		radLG, radLP, radKK, chkFull, edStatus,
+		btnScatt, btnShotPrev, btnShotNext, btnSensor,
+	} {
 		send(h, wmSetFont, uiFont, 1)
 	}
+	syncReviewButtons()
 	// The apply button was created without keeping the handle; set its font via the id.
 	applyHWND := findChild(idApply)
 	send(applyHWND, wmSetFont, uiFont, 1)
@@ -455,7 +504,7 @@ func wndProc(hwnd uintptr, msg uint32, wParam, lParam uintptr) uintptr {
 			scale = 1
 		}
 		info.minTrack.x = int32(920 * scale)
-		info.minTrack.y = int32(640 * scale)
+		info.minTrack.y = int32(720 * scale)
 		return 0
 	}
 	ret, _, _ := pDefWindowProc.Call(hwnd, uintptr(msg), wParam, lParam)
@@ -466,8 +515,12 @@ func onCommand(id, note uint16) {
 	switch id {
 	case idApply:
 		applyFromUI()
-	case idOut, idRange, idHz:
+	case idOut, idRange, idHz, idExpertHost:
 		if note == enKillFocus {
+			applyFromUI()
+		}
+	case idSensorAuto, idSensorBas, idSensorMX02, idSensorMXW2:
+		if note == bnClicked {
 			applyFromUI()
 		}
 	case idLG, idLP, idKK, idFull:
@@ -491,6 +544,37 @@ func onCommand(id, note uint16) {
 		persist()
 		updateFrame()
 		pInvalidateRect.Call(targetHWND, 0, 0)
+	case idScattOpen:
+		if note != bnClicked {
+			return
+		}
+		openScattFromDialog()
+	case idScattPrev, idScattNext:
+		if note != bnClicked || !reviewOn {
+			return
+		}
+		if id == idScattPrev {
+			review.step(-1)
+		} else {
+			review.step(1)
+		}
+		reviewGen++
+		applyReviewShot()
+		syncReviewButtons()
+		updateFrame()
+		refreshStatus()
+		pInvalidateRect.Call(targetHWND, 0, 0)
+	case idScattLive:
+		if note != bnClicked || !reviewOn {
+			return
+		}
+		reviewOn = false
+		haveHold = false
+		frameBreak = -1
+		syncReviewButtons()
+		updateFrame()
+		refreshStatus()
+		pInvalidateRect.Call(targetHWND, 0, 0)
 	}
 }
 
@@ -512,7 +596,18 @@ func applyFromUI() {
 		uiSess.setNote("Adresse ungültig")
 		return
 	}
+	mode := SensorAuto
+	switch {
+	case checked(radSensBas):
+		mode = SensorBasic
+	case checked(radSensMX02):
+		mode = SensorMX02
+	case checked(radSensMXW2):
+		mode = SensorMXW2
+	}
+	host := strings.TrimSpace(windowText(edExpertHost))
 	uiCfg.setSend(out, rangeN, hz)
+	uiCfg.setSensor(mode, host)
 	setText(edHz, strconv.Itoa(hz))
 	setText(atomic.LoadUintptr(&mainHWND), fmt.Sprintf("sids · Stand %d", rangeN))
 	if _, note := uiSess.get(); strings.HasPrefix(note, "Stand") || strings.HasPrefix(note, "Adresse") || strings.HasPrefix(note, "Speichern") {
@@ -559,11 +654,24 @@ func layout() {
 	y = placeLabeled(x, y, pw, "Dashboard", edOut)
 	y = placeLabeled(x, y, pw, "Stand", edRange)
 	y = placeLabeled(x, y, pw, "Masterdisplay (Hz)", edHz)
-	y = move(findChild(idApply), x, y, pw, 28) + 14
-	y = move(radLG, x, y, pw, 22) + 2
-	y = move(radLP, x, y, pw, 22) + 2
-	y = move(radKK, x, y, pw, 22) + 10
-	y = move(chkFull, x, y, pw, 22) + 12
+	y = move(findChild(idApply), x, y, pw, 28) + 10
+	y = move(radSensAuto, x, y, pw, 20) + 1
+	y = move(radSensBas, x, y, pw, 20) + 1
+	y = move(radSensMX02, x, y, pw, 20) + 1
+	y = move(radSensMXW2, x, y, pw, 20) + 4
+	y = placeLabeled(x, y, pw, "MX-W2 Wi-Fi Host", edExpertHost)
+	y = move(radLG, x, y, pw, 20) + 1
+	y = move(radLP, x, y, pw, 20) + 1
+	y = move(radKK, x, y, pw, 20) + 8
+	y = move(chkFull, x, y, pw, 20) + 8
+	y = move(btnScatt, x, y, pw, 28) + 6
+	half := pw/2 - 3
+	if half < 40 {
+		half = 40
+	}
+	move(btnShotPrev, x, y, half, 28)
+	y = move(btnShotNext, x+half+6, y, pw-half-6, 28) + 6
+	y = move(btnSensor, x, y, pw, 28) + 8
 	rest := h - margin - y
 	if rest < 40 {
 		rest = 40
@@ -612,7 +720,34 @@ func updateFrame() (n int, phase string, open bool) {
 		phase = proc.aimPhase()
 		if live, ok := proc.current(); ok {
 			n = len(live.pts)
-			framePts = decimate(visiblePoints(live.pts), 1, 1200)
+		}
+	}
+	if reviewOn {
+		framePts = reviewPts
+		frameBreak = reviewBreak
+		want := fitReview(frameFace, framePts, full)
+		if !haveHold || full != heldFull || frameFace.ID != heldFace || heldReview != reviewGen || len(framePts) == 0 {
+			heldHalf = want
+			heldFull = full
+			heldFace = frameFace.ID
+			heldReview = reviewGen
+			haveHold = true
+		} else if want > heldHalf {
+			heldHalf = want
+		}
+		frameHalf = heldHalf
+		return n, phase, open
+	}
+	frameBreak = -1
+	if proc != nil {
+		if live, ok := proc.current(); ok {
+			br := proc.shotAtIndex()
+			if br >= 0 {
+				framePts, frameBreak = decimateKeep(live.pts, br, 1200)
+			} else {
+				framePts = decimate(visiblePoints(live.pts), 1, 1200)
+			}
+			shiftAimCal(framePts)
 		} else {
 			framePts = nil
 		}
@@ -644,7 +779,12 @@ func refreshStatus() {
 		}
 	}
 	out, rangeN, hz := uiCfg.send()
-	head := note + "|" + phaseLabel(phase, n, open) + "|" + out + "|" + strconv.Itoa(rangeN) + "|" + strconv.Itoa(hz)
+	mode, host := uiCfg.sensor()
+	fileNote := ""
+	if reviewOn {
+		fileNote = review.summary()
+	}
+	head := note + "|" + phaseLabel(phase, n, open) + "|" + out + "|" + strconv.Itoa(rangeN) + "|" + strconv.Itoa(hz) + "|" + string(mode) + "|" + host + "|" + fileNote
 	now := time.Now()
 	if head == lastHead && now.Sub(lastStatAt) < 250*time.Millisecond {
 		return
@@ -656,9 +796,21 @@ func refreshStatus() {
 		b.WriteString(note)
 		b.WriteString("\r\n")
 	}
+	if reviewOn {
+		b.WriteString(fileNote)
+		b.WriteString("\r\n\r\nDie Linie ist die gelesene Datei.\r\nGrün bis zum Abbruch, rot danach.\r\n\r\n")
+	}
 	b.WriteString(phaseLabel(phase, n, open))
-	fmt.Fprintf(&b, "\r\nStand %d · %s · %d Hz · %d Punkte\r\n\r\nDie Linie hier kommt direkt vom Sensor.\r\nHz gilt nur für das Masterdisplay.",
-		rangeN, out, hz, n)
+	fmt.Fprintf(&b, "\r\nStand %d · %s · %d Hz · %d Punkte\r\nSensor %s",
+		rangeN, out, hz, n, mode.label())
+	if host != "" {
+		fmt.Fprintf(&b, " · Wi-Fi %s", host)
+	}
+	if reviewOn {
+		b.WriteString("\r\n\r\nDer Sensor läuft im Hintergrund weiter.\r\n„Sensor anzeigen“ blendet die Datei aus.")
+	} else {
+		b.WriteString("\r\n\r\nDie Linie hier kommt direkt vom Sensor.\r\nHz gilt nur für das Masterdisplay.\r\n„USB MX sensor“ ist nur die Bus-Kennung.")
+	}
 	text := b.String()
 	if text == lastStatus {
 		return
@@ -755,7 +907,7 @@ func paintTarget(hwnd uintptr) {
 	if side > 20 && frameHalf > 0 {
 		fr := frame{left: (w - side) / 2, top: (h - side) / 2, size: side, half: frameHalf}
 		paintFace(mem, fr, frameFace)
-		paintTrace(mem, fr, framePts)
+		paintTrace(mem, fr, framePts, frameBreak)
 	}
 	pBitBlt.Call(hdc, 0, 0, uintptr(w), uintptr(h), mem, 0, 0, srcCopy)
 	pSelectObject.Call(mem, oldBmp)
@@ -827,12 +979,32 @@ func drawRingNumbers(hdc uintptr, fr frame, face faceSpec) {
 	pDeleteObject.Call(font)
 }
 
-func paintTrace(hdc uintptr, fr frame, pts []point) {
+func paintTrace(hdc uintptr, fr frame, pts []point, br int) {
 	if len(pts) == 0 {
 		return
 	}
+	if br >= 0 && br < len(pts) {
+		paintPoly(hdc, fr, pts[:br+1], cref(244, 247, 248), cref(0x14, 0x7a, 0x3d))
+		if br+1 < len(pts) {
+			paintPoly(hdc, fr, pts[br:], cref(255, 236, 232), cref(0xc0, 0x39, 0x2b))
+		}
+		x, y := fr.px(pts[br].X, pts[br].Y)
+		dot := penPx(0.7, fr.scale(), 5, 16)
+		fillEllipse(hdc, x, y, dot+penPx(0.2, fr.scale(), 1, 4), cref(244, 247, 248))
+		fillEllipse(hdc, x, y, dot, cref(20, 20, 20))
+		return
+	}
+	paintPoly(hdc, fr, pts, cref(244, 247, 248), cref(0x14, 0x7a, 0x3d))
+	end := pts[len(pts)-1]
+	x, y := fr.px(end.X, end.Y)
+	dot := penPx(0.55, fr.scale(), 4, 14)
+	fillEllipse(hdc, x, y, dot+penPx(0.15, fr.scale(), 1, 4), cref(244, 247, 248))
+	fillEllipse(hdc, x, y, dot, cref(0x14, 0x7a, 0x3d))
+}
+
+func paintPoly(hdc uintptr, fr frame, pts []point, halo, ink uint32) {
 	pix := make([]winPoint, 0, len(pts))
-	var lx, ly int = -99999, -99999
+	lx, ly := -99999, -99999
 	for _, p := range pts {
 		x, y := fr.px(p.X, p.Y)
 		if x == lx && y == ly {
@@ -841,17 +1013,10 @@ func paintTrace(hdc uintptr, fr frame, pts []point) {
 		pix = append(pix, winPoint{int32(x), int32(y)})
 		lx, ly = x, y
 	}
-	if len(pix) == 0 {
-		return
-	}
 	if len(pix) >= 2 {
-		strokePoly(hdc, pix, cref(244, 247, 248), penPx(0.55, fr.scale(), 3, 10))
-		strokePoly(hdc, pix, cref(0x14, 0x7a, 0x3d), penPx(0.28, fr.scale(), 2, 8))
+		strokePoly(hdc, pix, halo, penPx(0.55, fr.scale(), 3, 10))
+		strokePoly(hdc, pix, ink, penPx(0.28, fr.scale(), 2, 8))
 	}
-	end := pix[len(pix)-1]
-	dot := penPx(0.55, fr.scale(), 4, 14)
-	fillEllipse(hdc, int(end.x), int(end.y), dot+penPx(0.15, fr.scale(), 1, 4), cref(244, 247, 248))
-	fillEllipse(hdc, int(end.x), int(end.y), dot, cref(0x14, 0x7a, 0x3d))
 }
 
 func strokePoly(hdc uintptr, pts []winPoint, col uint32, width int) {
@@ -1014,6 +1179,144 @@ func postClose() bool {
 	}
 	pPostMessage.Call(h, wmClose, 0, 0)
 	return true
+}
+
+func openScattFromDialog() {
+	path, err := pickScattFile()
+	if err != nil {
+		uiSess.setNote("Scatt: " + err.Error())
+		refreshStatus()
+		return
+	}
+	if path == "" {
+		return
+	}
+	v, err := openScattFile(path)
+	if err != nil {
+		uiSess.setNote("Scatt: " + err.Error())
+		refreshStatus()
+		return
+	}
+	if _, note := uiSess.get(); strings.HasPrefix(note, "Scatt:") {
+		uiSess.setNote("")
+	}
+	review = v
+	reviewOn = true
+	reviewGen++
+	haveHold = false
+	applyReviewShot()
+	syncReviewButtons()
+	updateFrame()
+	refreshStatus()
+	pInvalidateRect.Call(targetHWND, 0, 0)
+}
+
+func applyReviewShot() {
+	pts, br, ok := review.current()
+	if !ok {
+		reviewPts = nil
+		reviewBreak = -1
+		return
+	}
+	pts, br = finiteAim(pts, br)
+	reviewPts, reviewBreak = decimateKeep(pts, br, 4000)
+}
+
+func syncReviewButtons() {
+	n := len(review.shots)
+	enable(btnShotPrev, reviewOn && review.index > 0)
+	enable(btnShotNext, reviewOn && n > 0 && review.index < n-1)
+	enable(btnSensor, reviewOn)
+}
+
+func enable(hwnd uintptr, on bool) {
+	if hwnd == 0 {
+		return
+	}
+	v := uintptr(0)
+	if on {
+		v = 1
+	}
+	pEnableWindow.Call(hwnd, v)
+}
+
+// openFileName matches OPENFILENAMEW. The size is what GetOpenFileNameW checks.
+type openFileName struct {
+	structSize      uint32
+	owner           uintptr
+	instance        uintptr
+	filter          *uint16
+	customFilter    *uint16
+	maxCustomFilter uint32
+	filterIndex     uint32
+	file            *uint16
+	maxFile         uint32
+	fileTitle       *uint16
+	maxFileTitle    uint32
+	initialDir      *uint16
+	title           *uint16
+	flags           uint32
+	fileOffset      uint16
+	fileExtension   uint16
+	defExt          *uint16
+	custData        uintptr
+	hook            uintptr
+	templateName    *uint16
+	pvReserved      uintptr
+	dwReserved      uint32
+	flagsEx         uint32
+}
+
+func pickScattFile() (string, error) {
+	buf := make([]uint16, 32768)
+	filter := filterUTF16("Scatt-Datei", "*.scatt-basic;*.scatt-expert", "Alle Dateien", "*.*")
+	title := utf16("Scatt-Datei lesen")
+	dir := utf16(scattOpenDir())
+	ofn := openFileName{
+		owner:      atomic.LoadUintptr(&mainHWND),
+		filter:     &filter[0],
+		file:       &buf[0],
+		maxFile:    uint32(len(buf)),
+		initialDir: dir,
+		title:      title,
+		flags:      0x00080000 | 0x00001000 | 0x00000800 | 0x00000008 | 0x00000004,
+	}
+	ofn.structSize = uint32(unsafe.Sizeof(ofn))
+	r, _, _ := pGetOpenFileName.Call(uintptr(unsafe.Pointer(&ofn)))
+	runtime.KeepAlive(filter)
+	runtime.KeepAlive(title)
+	runtime.KeepAlive(dir)
+	runtime.KeepAlive(&ofn)
+	runtime.KeepAlive(buf)
+	if r == 0 {
+		code, _, _ := pCommDlgError.Call()
+		if code == 0 {
+			return "", nil
+		}
+		return "", fmt.Errorf("dialog %d", code)
+	}
+	return windows.UTF16ToString(buf), nil
+}
+
+func scattOpenDir() string {
+	dir := filepath.Join(filepath.Dir(configPath()), "sids-traces")
+	if st, err := os.Stat(dir); err == nil && st.IsDir() {
+		return dir
+	}
+	return filepath.Dir(configPath())
+}
+
+func filterUTF16(parts ...string) []uint16 {
+	var b []uint16
+	for _, p := range parts {
+		u, err := windows.UTF16FromString(p)
+		if err != nil {
+			continue
+		}
+		b = append(b, u...)
+	}
+	b = append(b, 0)
+	return b
 }
 
 func hideOwnConsole() {

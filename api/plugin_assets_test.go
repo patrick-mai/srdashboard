@@ -10,24 +10,7 @@ import (
 	"testing"
 
 	"srdashboard/config"
-	_ "srdashboard/host/games/ansageduell"
-	_ "srdashboard/host/games/autorennen"
-	_ "srdashboard/host/games/bankoderrisiko"
-	_ "srdashboard/host/games/barrikade"
-	_ "srdashboard/host/games/biathlon"
-	_ "srdashboard/host/games/darts"
-	_ "srdashboard/host/games/foxontherun"
-	_ "srdashboard/host/games/kettenreaktion"
-	_ "srdashboard/host/games/kopokal"
-	_ "srdashboard/host/games/kronenduell"
-	_ "srdashboard/host/games/ludo"
-	_ "srdashboard/host/games/munitionstest"
-	_ "srdashboard/host/games/schiessgolf"
-	_ "srdashboard/host/games/schrumpfenderkreis"
-	_ "srdashboard/host/games/tannebaum"
-	_ "srdashboard/host/games/tauziehen"
-	_ "srdashboard/host/games/turmbau"
-	_ "srdashboard/host/games/zehnerbingo"
+	_ "srdashboard/host/games/all"
 	"srdashboard/host/loader"
 	"srdashboard/host/rangestate"
 	"srdashboard/state"
@@ -135,7 +118,7 @@ func TestActivePluginPayloadUsesNewIdsAndAssetURLs(t *testing.T) {
 			viewURL, _ := item["viewUrl"].(string)
 			wantPrefix := "/plugins/" + id + "/"
 			if !strings.HasPrefix(viewURL, wantPrefix) {
-				t.Fatalf("viewUrl=%q does not start with %s — plugin-shell refuses foreign URLs and the hall stays blank", viewURL, wantPrefix)
+				t.Fatalf("viewUrl=%q does not start with %s — plugin-shell refuses foreign URLs and the Masterdisplay stays blank", viewURL, wantPrefix)
 			}
 			themeURL, _ := item["themeUrl"].(string)
 			if themeURL != "" && !strings.HasPrefix(themeURL, wantPrefix) {
@@ -198,7 +181,7 @@ func TestPluginActivateKeepsClassicRangeStartup(t *testing.T) {
 		t.Fatalf("config.xml lost classic-range:\n%s", text)
 	}
 	if strings.Contains(text, `active="barrikade"`) {
-		t.Fatal("hall switch wrote the live game into config.xml")
+		t.Fatal("Masterdisplay switch wrote the live game into config.xml")
 	}
 	crec := httptest.NewRecorder()
 	h.Config(crec, httptest.NewRequest(http.MethodGet, "/api/config", nil))

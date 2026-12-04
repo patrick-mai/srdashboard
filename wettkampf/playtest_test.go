@@ -68,9 +68,9 @@ type shotSum struct {
 	Dec float64
 }
 
-// fireHall round-robins one shot per occupied Bahn so the hall fires together,
+// fireMasterdisplay round-robins one shot per occupied Bahn so the Masterdisplay fires together,
 // not 40 on Bahn 1 then 40 on Bahn 2. Shorter programs drop out when finished.
-func fireHall(ls *state.LiveState, wk *Store, specs []laneSpec) (map[string]shotSum, []int) {
+func fireMasterdisplay(ls *state.LiveState, wk *Store, specs []laneSpec) (map[string]shotSum, []int) {
 	type run struct {
 		laneSpec
 		warmLeft, wertLeft int
@@ -135,7 +135,7 @@ func firstVolleyCoversLanes(order []int, n int) bool {
 }
 
 func fireProgram(ls *state.LiveState, wk *Store, p simShooter, warmupN, wertungN int, menu, disc string) (sumInt int, sumDec float64) {
-	sums, _ := fireHall(ls, wk, []laneSpec{spec(p, warmupN, wertungN, menu, disc)})
+	sums, _ := fireMasterdisplay(ls, wk, []laneSpec{spec(p, warmupN, wertungN, menu, disc)})
 	s := sums[p.name()]
 	return s.Int, s.Dec
 }
@@ -199,14 +199,14 @@ func TestDualMeetSixLanesFullPrograms(t *testing.T) {
 	}
 
 	lg := "LG 40 Schuss"
-	hall := make([]laneSpec, 0, 6)
+	masterdisplay := make([]laneSpec, 0, 6)
 	for _, p := range adler {
-		hall = append(hall, spec(p, 5, 40, lg, "LG"))
+		masterdisplay = append(masterdisplay, spec(p, 5, 40, lg, "LG"))
 	}
 	for _, p := range mitte {
-		hall = append(hall, spec(p, 5, 40, lg, "LG"))
+		masterdisplay = append(masterdisplay, spec(p, 5, 40, lg, "LG"))
 	}
-	sums, order := fireHall(ls, wk, hall)
+	sums, order := fireMasterdisplay(ls, wk, masterdisplay)
 	if !firstVolleyCoversLanes(order, 6) {
 		t.Fatalf("first volley must hit all 6 Bahnen, got %v", order[:min(12, len(order))])
 	}
@@ -304,7 +304,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	lg := "LG 40 Schuss"
 	j := wave1[2]
 	o := wave1[5]
-	w1, order := fireHall(ls, wk, []laneSpec{
+	w1, order := fireMasterdisplay(ls, wk, []laneSpec{
 		spec(wave1[0], 5, 40, lg, "LG"),
 		spec(wave1[1], 5, 40, lg, "LG"),
 		spec(j, 3, 12, lg, "LG"),
@@ -337,7 +337,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	locked := true
 	wk.Apply(Patch{Roster: []RosterPatch{{Key: rosterByName(wk.View(), o.name()).Key, TeamID: strPtr(rosterByName(wk.View(), o.name()).TeamID), Locked: &locked}}})
 
-	// Clear hall for wave 2 (async: next 6 come in).
+	// Clear the Masterdisplay for wave 2 (async: next 6 come in).
 	for rng := 1; rng <= 6; rng++ {
 		ls.ResetRange(rng)
 	}
@@ -349,7 +349,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 		t.Fatalf("wave1 counts %#v", v.Teams)
 	}
 	if teamByName(v, "Adler I").SumInt == 0 || teamByName(v, "West II").SumInt == 0 {
-		t.Fatal("wave1 totals lost after hall clear")
+		t.Fatal("wave1 totals lost after Masterdisplay clear")
 	}
 
 	// Wave 2: remaining 6 shoot full programs on the same 6 Bahnen.
@@ -357,7 +357,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	for _, p := range wave2 {
 		w2specs = append(w2specs, spec(p, 5, 40, lg, "LG"))
 	}
-	_, order2 := fireHall(ls, wk, w2specs)
+	_, order2 := fireMasterdisplay(ls, wk, w2specs)
 	if !firstVolleyCoversLanes(order2, 6) {
 		t.Fatalf("wave2 first volley must hit all 6 Bahnen, got %v", order2[:min(12, len(order2))])
 	}
@@ -456,7 +456,7 @@ func TestFourTeamAsyncTwelveShootersAndRearrange(t *testing.T) {
 	for _, p := range lp {
 		lpSpecs = append(lpSpecs, spec(p, 5, 40, "LP 40 Schuss", "LP"))
 	}
-	_, lpOrder := fireHall(ls, wk, lpSpecs)
+	_, lpOrder := fireMasterdisplay(ls, wk, lpSpecs)
 	if !firstVolleyCoversLanes(lpOrder, 6) {
 		t.Fatalf("LP first volley must hit all 6 Bahnen, got %v", lpOrder[:min(12, len(lpOrder))])
 	}

@@ -6,8 +6,9 @@ import (
 )
 
 type point struct {
-	X float64
-	Y float64
+	X    float64 `json:"X"`
+	Y    float64 `json:"Y"`
+	Shot bool    `json:"Shot,omitempty"`
 }
 
 type run struct {

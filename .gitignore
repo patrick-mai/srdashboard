@@ -1,4 +1,4 @@
-# Build artifacts
+# Build
 *.exe
 *.exe~
 *.dll
@@ -7,19 +7,29 @@
 /srdashboard
 /send-shot
 /replay-log
+
+# Docs: ship markdown only; scratch under docs/ stays local
 /docs/*
 !/docs/*.md
 
-# Ship pre-built binaries for non-developers
-!dist/**/*.exe
+# Local Scatt Expert/Basic install / extracted firmware (large binaries)
+/sids/testdata/expert/installed/
+/sids/testdata/expert/setup-extract/
+/sids/testdata/expert/firmware/
+/sids/testdata/expert/*.exe
+/sids/testdata/expert/*-strings.txt
+/sids/testdata/basic/installed/
+/sids/testdata/basic/firmware/
+/sids/testdata/basic/*.exe
+/sids/testdata/usbdiag/*.exe
+/sids/testdata/usbdiag/out/
 
-# Bundled plugins ship as folders in dist/<platform>/plugins/, not as zips
-/dist/plugins/
+# Accidental in-repo ship folders (real output: ../dist and ../distpremium)
+/dist/
+/distpremium/
 
-# Go
+# Go / Android
 /vendor/
-
-# Android stand app
 /android/.gradle/
 /android/**/build/
 /android/local.properties
@@ -33,7 +43,7 @@
 .DS_Store
 Thumbs.db
 
-# Local overrides / runtime
+# Runtime / local
 runtime.xml
 wettkampf.xml
 plugins/*/config.xml
@@ -44,21 +54,14 @@ screenshots/.staging/
 testdata/ui-regression/
 scripts/__pycache__/
 
-# Local audio edits (optional; safe if missing)
+# Local-only tooling / SFX previews
 fox-edit/
-
-# Local SFX generation / preview (game uses the mixed files in static/sfx/)
 static/sound-lab.html
 scripts/gen_sfx.py
 static/sfx/bingo-call.mp3
 static/sfx/bingo-fanfare.mp3
 static/sfx/bingo-applause.mp3
-/docs/DISAG_QR.md
 /exampledata/
 # Soest-Lippstadt letterhead stays local and is not part of the delivery
 plugins/classic-range-condensed/*[Ss]oest*
 plugins/classic-range-condensed/*[Ll]ippstadt*
-# DISAG ShotsApp to Ring Reader iOS shortcut (proprietary key schedule — keep local)
-/shortcut/
-# Optional local UDP forwarder, not part of the release
-/vizfeed/

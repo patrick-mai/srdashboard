@@ -1,6 +1,6 @@
 /* Weihnachtspreisschiessen — festive but calm results desk */
 
-/* style.css locks html/body to overflow:hidden for the hall — unlock for /wps */
+/* style.css locks html/body to overflow:hidden for the Masterdisplay — unlock for /wps */
 html:has(body.wps-display),
 body.wps-display {
   --wps-bg0: #0f1a17;
