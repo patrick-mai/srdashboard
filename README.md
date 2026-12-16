@@ -217,18 +217,18 @@ If the dashboard was restarted mid-match, **Einstellungen → Wiederherstellung*
 
 You need a Windows PC on the same network as OpticScore (range PC or a dedicated display PC).
 
-In an elevated PowerShell, one command installs the current `sids` working tree to `C:\SRDashboard`, allows TCP **8080** and UDP **5000**, and starts the display at boot. `sids` is the line that will become 0.6. It still changes, and it is not `main`. v0.5 stays as published.
+In an elevated PowerShell, one command installs release **v0.6** to `C:\SRDashboard`, allows TCP **8080** and UDP **5000**, and starts the display at boot.
 
 ```powershell
-irm https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | iex
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
 ```
 
-Shootmaster, when this PC should be the one poller. `meyton-poll.exe` comes from the `sids` branch:
+Shootmaster, when this PC should be the one poller. `meyton-poll.exe` is in the same release:
 
 ```powershell
 $env:SRD_MEYTON = '1'
 $env:MEYTON_PASSWORD = 'from the Shootmaster setup'
-irm https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | iex
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
 ```
 
 Running the command again replaces the program and `plugins\` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log\` and `plugins\*\config.xml` in place. The steps below are the same install by hand.
@@ -297,21 +297,21 @@ A normal x86-64 Linux PC uses the same steps with [`dist/linux-amd64/`](dist/lin
 On the Pi or the Linux PC:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash
 ```
 
-The script reads `uname -m` and installs `dist/linux-arm64` or `dist/linux-amd64` from the `sids` working tree, then does the steps below: `/opt/srdashboard`, the `srdashboard` user, and the systemd service. `sids` is the line that will become 0.6. It still changes, and it is not `main`. v0.5 stays as published. `armv7l` stops, because that is the 32-bit image.
+The script reads `uname -m` and installs `dist/linux-arm64` or `dist/linux-amd64` from release **v0.6**, then does the steps below: `/opt/srdashboard`, the `srdashboard` user, and the systemd service. `armv7l` stops, because that is the 32-bit image.
 
 HDMI kiosk, when the desktop image is the Master Display:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --kiosk
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --kiosk
 ```
 
-Shootmaster, when this machine should be the one poller. `meyton-poll` comes from the `sids` branch:
+Shootmaster, when this machine should be the one poller. `meyton-poll` is in the same release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --meyton --meyton-host 192.168.10.200 --meyton-password 'from the Shootmaster setup'
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --meyton --meyton-host 192.168.10.200 --meyton-password 'from the Shootmaster setup'
 ```
 
 Running it again replaces the binary and `plugins/` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log/` and `plugins/*/config.xml` in place. The manual steps below are what the script does.
@@ -489,7 +489,7 @@ A poller on the display PC itself can send to `127.0.0.1:5000`. The Shootmaster 
 
 ## SIDS Zielweg (experimental)
 
-**SIDS** is Scatt in der Scheibe. It reads a SCATT optical sensor and sends the **Zielweg** to the dashboard over UDP. The Android **Stand** app does the same from a tablet. The Zielweg is the aim path drawn on the target. It is not a shot and it does not enter the score.
+**SIDS** is Scatt in der Scheibe. It reads a SCATT optical sensor and sends the **Zielweg** to the dashboard over UDP. The Android **Stand Beta** app does the same from a tablet. The Zielweg is the aim path drawn on the target. It is not a shot and it does not enter the score.
 
 | Model | Status in SIDS |
 |---|---|
@@ -521,7 +521,7 @@ Names and scores below are synthetic. The aim paths are recorded SCATT traces.
 
 One `sids.exe` per sensor PC. Every copy uses the same dashboard address. The stand number is the one in the window, or `-range`.
 
-The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.apk). It opens the stand page of the dashboard and sends the Zielweg to UDP port **5000**. Dashboard address, stand and UDP target are in its settings. MX-02 / MX-W2 are named in the status line until their protocol is wired; Basic keeps working as before.
+The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.apk). The launcher name is **Stand Beta** (`0.6-beta`). It opens the stand page of the dashboard and sends the Zielweg to UDP port **5000**. The stand page links **Stand-App (Beta) laden**. Dashboard address, stand and UDP target are in its settings. MX-02 / MX-W2 are named in the status line until their protocol is wired; Basic keeps working as before.
 
 ---
 

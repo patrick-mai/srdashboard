@@ -22,8 +22,9 @@ func TestStandAPKMissingIsGerman(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("status %d", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "nicht gefunden") {
-		t.Fatalf("body %q", rec.Body.String())
+	body := rec.Body.String()
+	if !strings.Contains(body, "nicht gefunden") || !strings.Contains(body, "Beta") {
+		t.Fatalf("body %q", body)
 	}
 	if ct := rec.Header().Get("Content-Type"); !strings.Contains(ct, "text/plain") {
 		t.Fatalf("content-type %q", ct)

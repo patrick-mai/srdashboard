@@ -1,14 +1,13 @@
 # Änderungsnotizen
 
-## sids
+## v0.6
 
-- **Installation** — `install.sh` installiert den Arbeitsstand `sids` (Raspberry Pi, Linux, Windows). Das ist nicht main und nicht das abgeschlossene v0.5. `--meyton` gehört zu diesem Stand. Ein v0.6-Release gibt es noch nicht.
-- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App Stand lesen den kleinen **SCATT Basic** und zeichnen den Zielweg. Er zählt nicht als Schuss.
+- **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App **Stand Beta** lesen den kleinen **SCATT Basic** und zeichnen den Zielweg. Er zählt nicht als Schuss.
+- **Stand-App (Beta)** — Launcher und Benachrichtigung heißen **Stand Beta**, `versionName` ist `0.6-beta`. Die Bahnseite verlinkt **Stand-App (Beta) laden**. Die Datei bleibt `stand.apk`.
 - **SIDS Expert-Sensoren** — **SCATT MX-02** und **SCATT MX-W2** werden erkannt und in Einstellungen/`-sensor` gewählt (`auto|basic|mx02|mxw2`, optional `-expert-host` für MX-W2 Wi‑Fi). Live-Protokoll noch ausstehend (Captures mit Scatt Expert); die Basic-Befehlsliste läuft nicht gegen Expert-PIDs. „USB MX sensor“ bleibt nur Bus-Kennung, kein Modellname.
 - **Meyton** — `meyton-poll` liest die Shootmaster-Datenbank und schickt neue Treffer an die Displays.
+- **Installation** — `install.sh` installiert Release **v0.6** (Raspberry Pi, Linux, Windows). `--meyton` startet den einen Shootmaster-Poller.
 - **Aufräumen** — Alten Datenbank-Stub entfernt, Host- und Frontend-Code aufgeteilt. Plugins bleiben eigenständig.
-
-## v0.6
 
 - **Ring-Reader-QR** — Der Schützenname steht als `shooter` in der Payload. Ring Reader setzt ihn nur in den Titel des PDF-Protokolls. Fehlt die Disziplin, bleibt der Name im Feld `name` und wird nicht doppelt geschickt. Die URL bleibt `https://ringreader.app/import/qr#…`.
 - **Ring-Reader-QR, offene Serie** — Eine Serie, die noch wächst (die offene Wertungsserie, beim Einschießen der letzte Probeblock), hat keine Serien-ID mehr. Wer nach einer Pause scannt und nach der fertigen Serie noch einmal, bekommt die fertige Serie jetzt in Ring Reader. Vorher hielt Ring Reader sie wegen derselben ID für schon importiert.

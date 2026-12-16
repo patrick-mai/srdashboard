@@ -20,7 +20,7 @@ import (
 
 const standAPKRel = "android/app/build/outputs/apk/debug/app-debug.apk"
 
-const standAPKMissing = "Stand-App nicht gefunden. Erwartet wird android/app/build/outputs/apk/debug/app-debug.apk oder stand.apk neben dem Programm.\n"
+const standAPKMissing = "Stand-App (Beta) nicht gefunden. Erwartet wird android/app/build/outputs/apk/debug/app-debug.apk oder stand.apk neben dem Programm.\n"
 
 var standAPKCandidates = defaultStandAPKCandidates
 

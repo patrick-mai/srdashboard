@@ -98,7 +98,7 @@ class SensorService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             val notification = Notification.Builder(this, channelId)
-                .setContentTitle("Stand")
+                .setContentTitle(getString(R.string.app_name))
                 .setContentText("SCATT Basic / Expert")
                 .setSmallIcon(android.R.drawable.stat_notify_sync)
                 .setContentIntent(open)

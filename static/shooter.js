@@ -51,7 +51,7 @@
       '<div class="shooter-plugin-label" id="shooter-plugin-label"></div>' +
       '<div class="shooter-phase" id="shooter-phase-label"></div>' +
       '</div>' +
-      '<a class="shooter-apk" href="/stand.apk">Stand-App laden</a>' +
+      '<a class="shooter-apk" href="/stand.apk">Stand-App (Beta) laden</a>' +
       '</div></div>' +
       '<div class="shooter-aim" id="shooter-aim" hidden></div>' +
       '<div class="shooter-plugin-wrap"><div id="shooter-plugin-view"></div></div>' +

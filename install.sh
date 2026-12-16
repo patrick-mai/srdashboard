@@ -2,23 +2,23 @@
 # SRDashboard installer.
 #
 # Linux / Raspberry Pi (64-bit), from the machine that should run the display:
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash
 #
 # HDMI kiosk on the desktop image:
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --kiosk
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --kiosk
 #
 # Shootmaster, this machine is the one poller (package must contain meyton-poll):
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | sudo bash -s -- --meyton --meyton-password 'secret'
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --meyton --meyton-password 'secret'
 #
 # Windows, elevated PowerShell (same file):
-#   irm https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh | iex
+#   irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
 #
 # Bash exits before the PowerShell half. The echo line below is the split.
 echo `# <#` >/dev/null
 set -euo pipefail
 
 REPO=patrick-mai/srdashboard
-RAW_URL=https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh
+RAW_URL=https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh
 prefix=${SRD_PREFIX:-}
 from=${SRD_FROM:-}
 kiosk_user=${SRD_KIOSK_USER:-}
@@ -144,6 +144,19 @@ check_password() {
   if ! printf '%s' "$1" | LC_ALL=C grep -qE '^[A-Za-z0-9._:+/@,?=*~^-]+$'; then
     die "Passwort bitte nur aus Buchstaben, Ziffern und ._:@/+?=*~^-"
   fi
+}
+
+# pkg_ref is the published release unless SRD_REF names another tag or branch.
+# Tags (v0.6) download refs/tags; anything else downloads refs/heads.
+pkg_ref() {
+  printf '%s' "${SRD_REF:-v0.6}"
+}
+
+pkg_archive_kind() {
+  case "$1" in
+    v[0-9]*) printf 'tags' ;;
+    *) printf 'heads' ;;
+  esac
 }
 
 find_dist_platform() {
@@ -418,22 +431,23 @@ linux_main() {
     tag=local
     say "Lokales Paket $from"
   else
-    ref=${SRD_REF:-sids}
-    url="https://github.com/${REPO}/archive/refs/heads/${ref}.tar.gz"
+    ref=$(pkg_ref)
+    kind=$(pkg_archive_kind "$ref")
+    url="https://github.com/${REPO}/archive/refs/${kind}/${ref}.tar.gz"
     tag=$ref
-    say "Arbeitsstand $ref. Nicht main, kein Release."
+    say "Release $ref."
     say "Download $url"
     if [ "$dry" -eq 1 ]; then
       say "dry-run: nichts geschrieben"
       if [ "$kiosk" -eq 1 ]; then say "dry-run: Kiosk http://127.0.0.1:$http_port"; fi
-      if [ "$meyton" -eq 1 ]; then say "dry-run: meyton-poll aus Branch $ref, UDP $meyton_udp"; fi
+      if [ "$meyton" -eq 1 ]; then say "dry-run: meyton-poll aus $ref, UDP $meyton_udp"; fi
       return 0
     fi
     tmp=$(mktemp -d)
     fetch_file "$url" "$tmp/pkg.tar.gz" || die "Download fehlgeschlagen"
     mkdir -p "$tmp/src"
     tar -xzf "$tmp/pkg.tar.gz" -C "$tmp/src" || die "Archiv lässt sich nicht öffnen"
-    src=$(find_dist_platform "$tmp/src" "linux-$arch") || die "Arbeitsstand $ref hat kein dist/linux-$arch"
+    src=$(find_dist_platform "$tmp/src" "linux-$arch") || die "Paket $ref hat kein dist/linux-$arch"
   fi
 
   if [ "$dry" -eq 1 ]; then
@@ -479,9 +493,9 @@ linux_main() {
   open_firewall
 
   if [ "$meyton" -eq 1 ]; then
-    ref=${SRD_REF:-sids}
+    ref=$(pkg_ref)
     if [ ! -f "$prefix/meyton-poll" ]; then
-      say "Hole meyton-poll aus Branch $ref…"
+      say "Hole meyton-poll aus $ref…"
       if fetch_file "https://raw.githubusercontent.com/${REPO}/${ref}/dist/linux-${arch}/meyton-poll" "$prefix/meyton-poll"; then
         chmod 0755 "$prefix/meyton-poll"
         if [ "$(id -u)" -eq 0 ] && id srdashboard >/dev/null 2>&1; then
@@ -492,8 +506,8 @@ linux_main() {
       fi
     fi
     if [ ! -x "$prefix/meyton-poll" ] && [ ! -f "$prefix/meyton-poll" ]; then
-      say "Hinweis: --meyton gesetzt, aber Branch $ref hat kein dist/linux-${arch}/meyton-poll."
-      say "Die Anzeige ist installiert. Es gibt dafür kein v0.6-Release."
+      say "Hinweis: --meyton gesetzt, aber $ref hat kein dist/linux-${arch}/meyton-poll."
+      say "Die Anzeige ist installiert."
     elif [ "$no_service" -eq 1 ]; then
       say "meyton-poll liegt in $prefix. Ohne Dienst (--no-service) nicht gestartet."
     else
@@ -586,7 +600,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Repo = 'patrick-mai/srdashboard'
-$RawUrl = 'https://raw.githubusercontent.com/patrick-mai/srdashboard/sids/install.sh'
+$RawUrl = 'https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh'
 
 function Say([string]$Message) {
   Write-Host $Message
@@ -703,14 +717,15 @@ if ($From) {
   if (-not (Test-Path -LiteralPath (Join-Path $Src 'plugins'))) { Fail "$From enthält kein plugins/" }
   Say "Lokales Paket $Src"
 } else {
-  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'sids' }
+  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.6' }
   $Tag = $Ref
-  $DownloadUrl = "https://github.com/$Repo/archive/refs/heads/$Ref.zip"
-  Say "Arbeitsstand $Ref. Nicht main, kein Release."
+  $Kind = if ($Ref -match '^v[0-9]') { 'tags' } else { 'heads' }
+  $DownloadUrl = "https://github.com/$Repo/archive/refs/$Kind/$Ref.zip"
+  Say "Release $Ref."
   Say "Download $DownloadUrl"
   if ($Dry) {
     Say 'dry-run: nichts geschrieben'
-    if ($WantMeyton) { Say "dry-run: meyton-poll aus Branch $Ref, UDP $MeytonUdp" }
+    if ($WantMeyton) { Say "dry-run: meyton-poll aus $Ref, UDP $MeytonUdp" }
     return
   }
   $Stage = Join-Path ([IO.Path]::GetTempPath()) ("srd-install-" + [guid]::NewGuid().ToString('n'))
@@ -768,10 +783,10 @@ if (-not $NoService) {
 }
 
 if ($WantMeyton) {
-  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'sids' }
+  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.6' }
   $poller = Join-Path $Prefix 'meyton-poll.exe'
   if (-not (Test-Path -LiteralPath $poller)) {
-    Say "Hole meyton-poll aus Branch $Ref…"
+    Say "Hole meyton-poll aus $Ref…"
     try {
       [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
       Invoke-WebRequest -Headers @{ 'User-Agent' = 'srdashboard-install' } -Uri "https://raw.githubusercontent.com/$Repo/$Ref/dist/windows-amd64/meyton-poll.exe" -OutFile $poller -UseBasicParsing
@@ -780,8 +795,8 @@ if ($WantMeyton) {
     }
   }
   if (-not (Test-Path -LiteralPath $poller)) {
-    Say "Hinweis: SRD_MEYTON gesetzt, aber Branch $Ref hat kein dist/windows-amd64/meyton-poll.exe."
-    Say 'Die Anzeige ist installiert. Es gibt dafür kein v0.6-Release.'
+    Say "Hinweis: SRD_MEYTON gesetzt, aber $Ref hat kein dist/windows-amd64/meyton-poll.exe."
+    Say 'Die Anzeige ist installiert.'
   } elseif ($NoService) {
     Say "meyton-poll.exe liegt in $Prefix. Ohne Aufgabe (--no-service / SRD_NO_SERVICE) nicht gestartet."
   } else {
