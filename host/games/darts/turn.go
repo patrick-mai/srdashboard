@@ -213,7 +213,7 @@ func (gs *GameState) acceptThrow(rangeNum int, now time.Time) bool {
 			return false
 		}
 		// The next lane's shot starts that visit immediately. The hold only
-		// waits when nobody throws, so a dark hall does not stall the leg.
+		// waits when nobody throws, so an idle range does not stall the leg.
 		gs.advanceTurn()
 		return gs.ActiveRange == rangeNum
 	}

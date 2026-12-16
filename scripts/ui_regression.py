@@ -1,7 +1,7 @@
 """UI regression: complete game of each plugin at 1920x1080.
 
 The check that was ordered:
-  screenshot every hall + compact + shooter, fail leftover-space scrollbars.
+  screenshot every Masterdisplay + compact + shooter, fail leftover-space scrollbars.
 
     python scripts/ui_regression.py
 
@@ -460,14 +460,14 @@ def phase_of(sess):
 
 
 class Runner:
-    def __init__(self, hall, shooter, compact):
-        self.hall = hall
+    def __init__(self, masterdisplay, shooter, compact):
+        self.masterdisplay = masterdisplay
         self.shooter = shooter
         self.compact = compact
         self.problems = []
         self.play_index = 0
         self.js_errors = []
-        self._attach_js_errors("hall", hall)
+        self._attach_js_errors("masterdisplay", masterdisplay)
         self._attach_js_errors("shooter", shooter)
         self._attach_js_errors("compact", compact)
 
@@ -508,15 +508,15 @@ class Runner:
         )
 
     def reload(self):
-        self.hall.goto(BASE + "/", wait_until="domcontentloaded", timeout=30000)
+        self.masterdisplay.goto(BASE + "/", wait_until="domcontentloaded", timeout=30000)
         self.shooter.goto(BASE + "/1/", wait_until="domcontentloaded", timeout=30000)
         self.compact.goto(BASE + "/compact", wait_until="domcontentloaded", timeout=30000)
-        self.wait_paint(self.hall)
+        self.wait_paint(self.masterdisplay)
         self.wait_paint(self.shooter)
         self.wait_paint(self.compact)
 
     def set_menu(self, open_menu):
-        self.hall.evaluate(
+        self.masterdisplay.evaluate(
             """(open) => {
               const btn = document.getElementById('menu-toggle');
               if (!btn) return;
@@ -525,20 +525,20 @@ class Runner:
             }""",
             open_menu,
         )
-        self.hall.wait_for_timeout(250)
+        self.masterdisplay.wait_for_timeout(250)
 
     def capture(self, plugin_id, label, menu=False):
         if self.play_index != 0:
             return
         time.sleep(0.2)
-        kinds = [("hall", self.hall), ("compact", self.compact), ("shooter", self.shooter)]
+        kinds = [("masterdisplay", self.masterdisplay), ("compact", self.compact), ("shooter", self.shooter)]
         if menu:
             self.set_menu(True)
-            kinds = [("hall-menu", self.hall)] + kinds
+            kinds = [("masterdisplay-menu", self.masterdisplay)] + kinds
         try:
             for kind, page in kinds:
-                if kind != "hall-menu":
-                    if kind == "hall":
+                if kind != "masterdisplay-menu":
+                    if kind == "masterdisplay":
                         self.set_menu(False)
                     self.wait_paint(page)
                 shot_path = OUT / ("%s-%s-%s.png" % (plugin_id, label, kind))
@@ -591,7 +591,7 @@ class Runner:
                     if kind == "compact":
                         if not disc.get("missing"):
                             self.problems.append(
-                                "fox %s %s: compact hall must not paint a scheibe (%s)" % (
+                                "fox %s %s: compact Masterdisplay must not paint a scheibe (%s)" % (
                                     label, kind, shot_path))
                     elif disc.get("missing"):
                         self.problems.append("fox %s %s: no scheibe SVG (%s)" % (label, kind, shot_path))
@@ -637,9 +637,9 @@ class Runner:
         send_shot(1, 9.2, n=2, shooter=anna, menu_item="LG 2 Schuss")
         send_shot(1, 8.0, n=3, shooter=anna, menu_item="LG 2 Schuss")
         self.reload()
-        self.wait_paint(self.hall)
+        self.wait_paint(self.masterdisplay)
         try:
-            self.hall.wait_for_function(
+            self.masterdisplay.wait_for_function(
                 """() => {
                   const sel = document.querySelector('#analyse-result-select');
                   return !!(sel && sel.options.length >= 2);
@@ -650,7 +650,7 @@ class Runner:
             self.problems.append("analyse split: selector did not show two starts (%s)" % exc)
             self.capture("analyse", "end")
             return
-        info = self.hall.evaluate(
+        info = self.masterdisplay.evaluate(
             """() => {
               const sel = document.querySelector('#analyse-result-select');
               const opts = [...sel.options].map((o) => ({ id: o.value, text: o.text }));
@@ -674,7 +674,7 @@ class Runner:
             self.problems.append("analyse split: archived label missing clock+seconds: %s" % archived_text)
         archived_id = archived.get("id")
         if archived_id:
-            self.hall.evaluate(
+            self.masterdisplay.evaluate(
                 """(id) => {
                   const sel = document.querySelector('#analyse-result-select');
                   if (!sel) return;
@@ -684,7 +684,7 @@ class Runner:
                 archived_id,
             )
             try:
-                self.hall.wait_for_function(
+                self.masterdisplay.wait_for_function(
                     """(id) => {
                       const p = document.querySelector('.analyse-panel');
                       const svg = p && p.querySelector('svg.target-svg-root');
@@ -699,7 +699,7 @@ class Runner:
                 self.problems.append("analyse frozen: panel did not stay on archived start (%s)" % exc)
                 self.capture("analyse", "end")
                 return
-        frozen = self.hall.evaluate(
+        frozen = self.masterdisplay.evaluate(
             """() => {
               const p = document.querySelector('.analyse-panel');
               const svg = p && p.querySelector('svg.target-svg-root');
@@ -714,8 +714,8 @@ class Runner:
         if frozen.get("live") != "0" or frozen.get("shots") != 2:
             self.problems.append("analyse frozen: before live shots panel=%s" % frozen)
         send_shot(1, 7.5, n=4, shooter=anna, menu_item="LG 2 Schuss")
-        self.hall.wait_for_timeout(500)
-        after = self.hall.evaluate(
+        self.masterdisplay.wait_for_timeout(500)
+        after = self.masterdisplay.evaluate(
             """() => {
               const p = document.querySelector('.analyse-panel');
               const svg = p && p.querySelector('svg.target-svg-root');
@@ -732,11 +732,11 @@ class Runner:
             self.problems.append(
                 "analyse frozen: live Bahn overwrote archived start after new shots %s → %s" % (
                     frozen, after))
-        series = self.hall.query_selector(".analyse-panel .serien-col")
+        series = self.masterdisplay.query_selector(".analyse-panel .serien-col")
         if series:
             series.click()
-            self.hall.wait_for_timeout(250)
-            clicked = self.hall.evaluate(
+            self.masterdisplay.wait_for_timeout(250)
+            clicked = self.masterdisplay.evaluate(
                 """() => {
                   const p = document.querySelector('.analyse-panel');
                   const svg = p && p.querySelector('svg.target-svg-root');
@@ -930,10 +930,10 @@ def main():
             browser = p.chromium.launch(channel="msedge", headless=True, args=["--disable-gpu"])
         except Exception:
             browser = p.chromium.launch(headless=True)
-        hall = browser.new_page(viewport={"width": VW, "height": VH})
+        masterdisplay = browser.new_page(viewport={"width": VW, "height": VH})
         shooter = browser.new_page(viewport={"width": VW, "height": VH})
         compact = browser.new_page(viewport={"width": VW, "height": VH})
-        r = Runner(hall, shooter, compact)
+        r = Runner(masterdisplay, shooter, compact)
         try:
             for play in range(PLAYS):
                 r.play_index = play

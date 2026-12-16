@@ -159,8 +159,31 @@
     });
   }
 
+  function clearWpsMasterdisplayChrome() {
+    document.body.classList.remove('wps-masterdisplay');
+    if (window.SRWPS && typeof window.SRWPS.clearMasterdisplayChrome === 'function') {
+      window.SRWPS.clearMasterdisplayChrome();
+    }
+    const snow = document.getElementById('wps-masterdisplay-snow');
+    if (snow && snow.parentNode) snow.parentNode.removeChild(snow);
+  }
+
+  function syncWpsMasterdisplayChrome() {
+    if (currentPluginId() !== 'wps') {
+      clearWpsMasterdisplayChrome();
+      return;
+    }
+    document.body.classList.add('wps-masterdisplay');
+    if (activePlugin && window.SRPluginShell && window.SRPluginShell.ensureTheme) {
+      window.SRPluginShell.ensureTheme(activePlugin.id, activePlugin.themeUrl || '');
+    }
+    if (window.SRWPS && typeof window.SRWPS.ensureMasterdisplayChrome === 'function') {
+      window.SRWPS.ensureMasterdisplayChrome();
+    }
+  }
+
   function isInlineDisplayPlugin(id) {
-    return id === 'classic-range' || id === 'classic-range-condensed';
+    return id === 'classic-range' || id === 'classic-range-condensed' || id === 'wps';
   }
 
   async function loadTargetRegistry(assetsBase, pluginId) {
@@ -189,8 +212,8 @@
     if (activePlugin) {
       activeMeta = { active: true, pluginId: activePlugin.id || '' };
     }
-    if (core.setHallPluginId) {
-      core.setHallPluginId((activePlugin && activePlugin.id) || activeMeta.pluginId || '');
+    if (core.setMasterdisplayPluginId) {
+      core.setMasterdisplayPluginId((activePlugin && activePlugin.id) || activeMeta.pluginId || '');
     }
     if (activePlugin && isInlineDisplayPlugin(activePlugin.id)) {
       await loadTargetRegistry(activePlugin.assetsBase, activePlugin.id);
@@ -204,6 +227,7 @@
     if (window.SRPluginShell && window.SRPluginShell.unloadOtherThemes) {
       window.SRPluginShell.unloadOtherThemes(activePlugin && activePlugin.id);
     }
+    syncWpsMasterdisplayChrome();
   }
 
   async function fetchInstalledPlugins() {
@@ -300,16 +324,18 @@
       core.renderClassicRangeView(mount, range);
       return;
     }
-    if (id === 'classic-range-condensed' && window.SRClassicRangeCondensed) {
+    const condensed = core.condensedMasterdisplayApi(id);
+    if (core.isCondensedMasterdisplayPlugin(id) && condensed) {
       if (activePlugin && activePlugin.assetsBase && core.setTargetAssetBase) {
         core.setTargetAssetBase(activePlugin.assetsBase);
       }
+      if (id === 'wps') syncWpsMasterdisplayChrome();
       const header = panel.querySelector('.range-header');
-      if (header) window.SRClassicRangeCondensed.fillHeader(header, range);
+      if (header) condensed.fillHeader(header, range);
       mount.className = 'range-plugin-view crc-view';
       mount.dataset.range = String(range.rangeNum);
-      mount.dataset.pluginId = 'classic-range-condensed';
-      window.SRClassicRangeCondensed.paint(mount, range);
+      mount.dataset.pluginId = id;
+      condensed.paint(mount, range);
       return;
     }
     // Per-range non-classic plugins: remount (async, fire-and-forget).
@@ -406,7 +432,7 @@
     if (gen !== mountGen) return;
 
     core.ensurePluginPanels(n);
-    const skip = inactiveRangeSet();
+    const skip = core.inactiveRangeSet();
     const tasks = [];
     for (let i = 1; i <= n; i++) {
       if (skip[i]) continue;
@@ -417,7 +443,7 @@
 
   function buildSharedViewModel(session) {
     // rangeNum 0 = master overview. Plugins that key off rangeNum (fox, tannebaum)
-    // must not see a lane id here or they paint the shooter layout on the hall screen.
+    // must not see a lane id here or they paint the shooter layout on the Masterdisplay screen.
     const viewModel = Object.assign({}, (session && session.viewModel) || {}, {
       rangeNum: 0,
       events: (session && session.events) || []
@@ -521,6 +547,7 @@
             refreshControls();
           }
           updateStatus();
+          syncWpsMasterdisplayChrome();
         }
         if (msg.type === 'match' && msg.match) {
           activeMeta = { active: !!msg.match.active, pluginId: msg.match.pluginId || '' };
@@ -530,11 +557,19 @@
             refreshControls();
           }
           updateStatus();
+          syncWpsMasterdisplayChrome();
+        }
+        if (msg.type === 'trace' && msg.range && core && typeof core.renderTrace === 'function') {
+          const n = msg.range;
+          const maxTrace = (core.config && core.config.ranges) || 0;
+          if (n >= 1 && (!maxTrace || n <= maxTrace) && !core.isRangeInactive(n)) {
+            core.renderTrace(n, msg);
+          }
         }
         if (msg.type === 'live' && msg.range) {
           const n = msg.range.rangeNum;
           const max = (core.config && core.config.ranges) || 0;
-          if (n < 1 || (max && n > max) || isRangeInactive(n)) {
+          if (n < 1 || (max && n > max) || core.isRangeInactive(n)) {
             return;
           }
           const live = core.lastLiveData || { ranges: [] };
@@ -582,9 +617,10 @@
     mountGen += 1;
     activeMeta = { active: true, pluginId: id || '' };
     if (activePlugin && activePlugin.id !== id) activePlugin = null;
-    if (core.setHallPluginId) core.setHallPluginId(id || '');
+    if (core.setMasterdisplayPluginId) core.setMasterdisplayPluginId(id || '');
     teardownSharedHost();
     clearRangePluginMounts();
+    if (id !== 'wps') clearWpsMasterdisplayChrome();
     refreshControls();
     updateStatus();
 
@@ -599,17 +635,6 @@
     }
     if (window.SRPluginShell) window.SRPluginShell.clearCache();
     await refreshAll();
-  }
-
-  function inactiveRangeSet() {
-    const list = (core.config && core.config.inactiveRanges) || [];
-    const set = {};
-    for (let i = 0; i < list.length; i++) set[Number(list[i])] = true;
-    return set;
-  }
-
-  function isRangeInactive(n) {
-    return !!inactiveRangeSet()[n];
   }
 
   async function putInactiveRanges(inactive, wettkampfVisible) {
@@ -632,7 +657,7 @@
       if (core.lastLiveData && typeof core.syncRangeVisibility === 'function') {
         core.syncRangeVisibility(core.lastLiveData);
       }
-      const skip = inactiveRangeSet();
+      const skip = core.inactiveRangeSet();
       const tasks = [];
       for (let i = 1; i <= n; i++) {
         if (skip[i]) continue;
@@ -784,8 +809,8 @@
     const list = document.getElementById('range-lane-select');
     if (!list || rangeConfirmPending) return;
     const n = Math.max(1, (core.config && core.config.ranges) || 1);
-    const inactive = inactiveRangeSet();
-    const crc = currentPluginId() === 'classic-range-condensed';
+    const inactive = core.inactiveRangeSet();
+    const crc = core.isCondensedMasterdisplayPlugin(currentPluginId());
     const wkOn = !(core.config && core.config.wettkampfVisible === false);
     const sig = n + ':' + Object.keys(inactive).filter(function (k) { return inactive[k]; }).sort().join(',') +
       ':' + (crc ? (wkOn ? 'w1' : 'w0') : 'wx');
@@ -1028,7 +1053,7 @@
     if (compactBtn) {
       const compactOn = window.SRDisplay && window.SRDisplay.display === 'compact';
       compactBtn.setAttribute('aria-pressed', compactOn ? 'true' : 'false');
-      compactBtn.title = compactOn ? 'Zur vollen Halle mit Scheibe' : 'Kompakt-Halle ohne Scheibe';
+      compactBtn.title = compactOn ? 'Zum vollen Masterdisplay mit Scheibe' : 'Kompakt-Masterdisplay ohne Scheibe';
       compactBtn.onclick = function () {
         location.assign(compactOn ? '/' : '/compact');
       };
@@ -1173,6 +1198,7 @@
     if (live) core.render(live);
     else core.ensurePluginPanels((core.config && core.config.ranges) || 1);
     await mountAllPluginViews();
+    syncWpsMasterdisplayChrome();
     if (isInlineDisplayPlugin(currentPluginId()) && core.lastLiveData) {
       (core.lastLiveData.ranges || []).forEach(function (r) { paintLiveRange(r); });
       if (typeof core.paintWettkampfTile === 'function') core.paintWettkampfTile();

@@ -84,7 +84,7 @@ func pickShotCoords(rng *rand.Rand, dec, teilerBandDsg float64) (x, y int, dista
 
 func main() {
 	host := flag.String("host", "127.0.0.1", "Dashboard host")
-	udpPort := flag.Int("udp-port", 30169, "UDP port")
+	udpPort := flag.Int("udp-port", 5000, "UDP port")
 	httpBase := flag.String("http", "http://127.0.0.1:8080", "HTTP base URL for /api/live")
 	numRanges := flag.Int("ranges", 6, "Number of ranges")
 	nShots := flag.Int("shots", 40, "Shots per range")

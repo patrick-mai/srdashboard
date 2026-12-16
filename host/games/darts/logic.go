@@ -227,7 +227,7 @@ func (l *Logic) OnShotCtx(sess logicapi.SessionState, ctx logicapi.ShotContext) 
 	}
 	if gs.requireFunDart() && !funDartShot(ctx) {
 		gs.plot(p, ctx.Shot, "—", 0, "ignored", "keine Fun-Scheibe")
-		gs.StatusLine = playerLabel(p) + ": keine Fun-Scheibe"
+		gs.StatusLine = gameutil.PlayerLabel(p.ShooterName, p.RangeNum) + ": keine Fun-Scheibe"
 		return marshalWithEvents(gs, events)
 	}
 	if !gs.acceptThrow(ctx.RangeNum, ctx.Now) {
@@ -555,11 +555,15 @@ func (gs *GameState) refreshLabels() {
 	}
 	if gs.Phase == gameutil.PhasePlaying {
 		if gs.TurnPending && gs.NextRange != 0 {
-			gs.StatusLine = "Nächster Pfeil: " + playerLabel(gs.player(gs.NextRange))
+			label := "Stand"
+			if next := gs.player(gs.NextRange); next != nil {
+				label = gameutil.PlayerLabel(next.ShooterName, next.RangeNum)
+			}
+			gs.StatusLine = "Nächster Pfeil: " + label
 			return
 		}
 		if p := gs.player(gs.ActiveRange); p != nil {
-			gs.StatusLine = playerLabel(p) + " ist dran"
+			gs.StatusLine = gameutil.PlayerLabel(p.ShooterName, p.RangeNum) + " ist dran"
 			return
 		}
 	}
@@ -602,7 +606,7 @@ func winnerLabel(gs *GameState) string {
 	if p == nil {
 		return "Stand " + strconv.Itoa(gs.WinnerRange)
 	}
-	return playerLabel(p)
+	return gameutil.PlayerLabel(p.ShooterName, p.RangeNum)
 }
 
 func startScore(cfg map[string]any) int {
@@ -821,7 +825,7 @@ func playerVM(p *Player) map[string]any {
 	}
 	return map[string]any{
 		"rangeNum": p.RangeNum, "active": p.Active, "seated": p.Seated, "ready": p.Ready,
-		"shooterName": p.ShooterName, "color": p.Color, "label": playerLabel(p),
+		"shooterName": p.ShooterName, "color": p.Color, "label": gameutil.PlayerLabel(p.ShooterName, p.RangeNum),
 		"remaining": p.Remaining, "opened": p.Opened, "finished": p.Finished,
 		"lastThree": three, "openDarts": p.OpenDarts, "lastResult": p.LastResult,
 		"cricketMarks": marks, "cricketPoints": p.CricketPoints, "clockTarget": p.ClockTarget,
@@ -841,27 +845,12 @@ func shotVM(s ShotMark, gs *GameState) map[string]any {
 	}
 }
 
-func playerLabel(p *Player) string {
-	if p == nil {
-		return "Stand"
-	}
-	if p.ShooterName != "" {
-		return p.ShooterName
-	}
-	return "Stand " + gameutil.Itoa(p.RangeNum)
-}
-
 func marshalState(gs *GameState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(gs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(gs)
 }
 
 func marshalWithEvents(gs *GameState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(gs)
-	return st, events, err
+	return gameutil.MarshalWithEvents(gs, events)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*GameState, error) {

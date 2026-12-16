@@ -2,6 +2,7 @@ package wettkampf
 
 import (
 	"encoding/xml"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -42,32 +43,41 @@ type fileTeam struct {
 }
 
 type fileRoster struct {
-	Key        string  `xml:"key"`
-	Name       string  `xml:"name"`
-	Club       string  `xml:"club"`
-	TeamHint   string  `xml:"teamHint"`
-	Discipline string  `xml:"discipline"`
-	PassNumber string  `xml:"passNumber,omitempty"`
-	ClubNumber string  `xml:"clubNumber,omitempty"`
-	SumInt     int     `xml:"sumInt"`
-	SumDec     float64 `xml:"sumDec"`
-	PredInt    int     `xml:"predInt"`
-	PredDec    float64 `xml:"predDec"`
-	ShotsFired int     `xml:"shotsFired"`
-	TotalShots int     `xml:"totalShots"`
-	RangeNum   int     `xml:"rangeNum"`
-	IsWarmup   bool    `xml:"isWarmup"`
-	HasWertung bool    `xml:"hasWertung"`
-	Locked     bool    `xml:"locked"`
-	Excluded   bool    `xml:"excluded"`
-	TeamID     string  `xml:"teamId"`
+	Key         string  `xml:"key"`
+	Name        string  `xml:"name"`
+	Club        string  `xml:"club"`
+	TeamHint    string  `xml:"teamHint"`
+	Discipline  string  `xml:"discipline"`
+	PassNumber  string  `xml:"passNumber,omitempty"`
+	ClubNumber  string  `xml:"clubNumber,omitempty"`
+	SumInt      int     `xml:"sumInt"`
+	SumDec      float64 `xml:"sumDec"`
+	PredInt     int     `xml:"predInt"`
+	PredDec     float64 `xml:"predDec"`
+	ShotsFired  int     `xml:"shotsFired"`
+	TotalShots  int     `xml:"totalShots"`
+	RangeNum    int     `xml:"rangeNum"`
+	IsWarmup    bool    `xml:"isWarmup"`
+	HasWertung  bool    `xml:"hasWertung"`
+	Locked      bool    `xml:"locked"`
+	Excluded    bool    `xml:"excluded"`
+	TeamID      string  `xml:"teamId"`
+	WpsCategory string  `xml:"wpsCategory,omitempty"`
+	WpsDice     string  `xml:"wpsDice,omitempty"`
+	WpsShotInts string  `xml:"wpsShotInts,omitempty"`
+	WpsShotDecs string  `xml:"wpsShotDecs,omitempty"`
+	WpsDiceSum  int     `xml:"wpsDiceSum,omitempty"`
+	WpsBest3Int int     `xml:"wpsBest3Int,omitempty"`
+	WpsTotal    int     `xml:"wpsTotal,omitempty"`
 }
 
 // Snapshot is the JSON view for GET /api/wettkampf and WS.
 type Snapshot struct {
-	ExpectedPerTeam int          `json:"expectedPerTeam"`
-	Teams           []TeamView   `json:"teams"`
-	Roster          []RosterView `json:"roster"`
+	ExpectedPerTeam   int               `json:"expectedPerTeam"`
+	Teams             []TeamView        `json:"teams"`
+	Roster            []RosterView      `json:"roster"`
+	WpsRanking        []WpsRankingEntry `json:"wpsRanking"`
+	PreviousAvailable bool              `json:"previousAvailable,omitempty"`
 }
 
 // TeamView is one Mannschaft column on the tile.
@@ -88,45 +98,57 @@ type TeamView struct {
 
 // MemberView is a shooter assigned to a team.
 type MemberView struct {
-	Key        string  `json:"key"`
-	Name       string  `json:"name"`
-	Club       string  `json:"club"`
-	Discipline string  `json:"discipline,omitempty"`
-	PassNumber string  `json:"passNumber,omitempty"`
-	ClubNumber string  `json:"clubNumber,omitempty"`
-	SumInt     int     `json:"sumInt"`
-	SumDec     float64 `json:"sumDec"`
-	PredInt    int     `json:"predInt"`
-	PredDec    float64 `json:"predDec"`
-	ShotsFired int     `json:"shotsFired"`
-	TotalShots int     `json:"totalShots"`
-	RangeNum   int     `json:"rangeNum"`
-	Locked     bool    `json:"locked"`
-	HasWertung bool    `json:"hasWertung"`
-	IsWarmup   bool    `json:"isWarmup"`
+	Key         string        `json:"key"`
+	Name        string        `json:"name"`
+	Club        string        `json:"club"`
+	Discipline  string        `json:"discipline,omitempty"`
+	PassNumber  string        `json:"passNumber,omitempty"`
+	ClubNumber  string        `json:"clubNumber,omitempty"`
+	SumInt      int           `json:"sumInt"`
+	SumDec      float64       `json:"sumDec"`
+	PredInt     int           `json:"predInt"`
+	PredDec     float64       `json:"predDec"`
+	ShotsFired  int           `json:"shotsFired"`
+	TotalShots  int           `json:"totalShots"`
+	RangeNum    int           `json:"rangeNum"`
+	Locked      bool          `json:"locked"`
+	HasWertung  bool          `json:"hasWertung"`
+	IsWarmup    bool          `json:"isWarmup"`
+	WpsCategory string        `json:"wpsCategory,omitempty"`
+	WpsShots    []WpsShotView `json:"wpsShots,omitempty"`
+	WpsDice     []int         `json:"wpsDice,omitempty"`
+	WpsDiceSum  int           `json:"wpsDiceSum"`
+	WpsBest3Int int           `json:"wpsBest3Int"`
+	WpsTotal    int           `json:"wpsTotal"`
 }
 
 // RosterView is the config-table row for every seen shooter.
 type RosterView struct {
-	Key        string  `json:"key"`
-	Name       string  `json:"name"`
-	Club       string  `json:"club"`
-	TeamHint   string  `json:"teamHint"`
-	Discipline string  `json:"discipline"`
-	PassNumber string  `json:"passNumber,omitempty"`
-	ClubNumber string  `json:"clubNumber,omitempty"`
-	SumInt     int     `json:"sumInt"`
-	SumDec     float64 `json:"sumDec"`
-	PredInt    int     `json:"predInt"`
-	PredDec    float64 `json:"predDec"`
-	ShotsFired int     `json:"shotsFired"`
-	TotalShots int     `json:"totalShots"`
-	RangeNum   int     `json:"rangeNum"`
-	Locked     bool    `json:"locked"`
-	HasWertung bool    `json:"hasWertung"`
-	IsWarmup   bool    `json:"isWarmup"`
-	TeamID     string  `json:"teamId"`
-	Excluded   bool    `json:"excluded"`
+	Key         string        `json:"key"`
+	Name        string        `json:"name"`
+	Club        string        `json:"club"`
+	TeamHint    string        `json:"teamHint"`
+	Discipline  string        `json:"discipline"`
+	PassNumber  string        `json:"passNumber,omitempty"`
+	ClubNumber  string        `json:"clubNumber,omitempty"`
+	SumInt      int           `json:"sumInt"`
+	SumDec      float64       `json:"sumDec"`
+	PredInt     int           `json:"predInt"`
+	PredDec     float64       `json:"predDec"`
+	ShotsFired  int           `json:"shotsFired"`
+	TotalShots  int           `json:"totalShots"`
+	RangeNum    int           `json:"rangeNum"`
+	Locked      bool          `json:"locked"`
+	HasWertung  bool          `json:"hasWertung"`
+	IsWarmup    bool          `json:"isWarmup"`
+	TeamID      string        `json:"teamId"`
+	Excluded    bool          `json:"excluded"`
+	WpsCategory string        `json:"wpsCategory,omitempty"`
+	WpsShots    []WpsShotView `json:"wpsShots,omitempty"`
+	WpsDice     []int         `json:"wpsDice,omitempty"`
+	WpsDiceSum  int           `json:"wpsDiceSum"`
+	WpsBest3Int int           `json:"wpsBest3Int"`
+	WpsTotal    int           `json:"wpsTotal"`
 }
 
 // Team is a configurable Mannschaft.
@@ -137,10 +159,12 @@ type Team struct {
 
 // RosterPatch updates assignment / lock / exclude from the tile menu.
 type RosterPatch struct {
-	Key      string `json:"key"`
-	TeamID   string `json:"teamId"`
-	Locked   *bool  `json:"locked"`
-	Excluded *bool  `json:"excluded"`
+	Key         string  `json:"key"`
+	TeamID      *string `json:"teamId"`
+	Locked      *bool   `json:"locked"`
+	Excluded    *bool   `json:"excluded"`
+	WpsCategory *string `json:"wpsCategory"`
+	WpsDice     []int   `json:"wpsDice"`
 }
 
 // Patch is PUT /api/wettkampf.
@@ -194,17 +218,126 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
+// PrevPath is wettkampf.prev.xml beside the live wettkampf.xml (dice/roster backup).
+func PrevPath(path string) string {
+	if path == "" {
+		return ""
+	}
+	dir := filepath.Dir(path)
+	base := filepath.Base(path)
+	ext := filepath.Ext(base)
+	name := strings.TrimSuffix(base, ext)
+	if name == "" {
+		name = "wettkampf"
+	}
+	if ext == "" {
+		ext = ".xml"
+	}
+	return filepath.Join(dir, name+".prev"+ext)
+}
+
+// archiveLiveToPrev copies an existing live file to wettkampf.prev.xml when it
+// holds roster or teams (including WPS dice). Empty/missing files are ignored.
+func archiveLiveToPrev(path string) error {
+	if path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	var st fileState
+	if err := xml.Unmarshal(data, &st); err != nil {
+		return nil
+	}
+	if len(st.Roster) == 0 && len(st.Teams) == 0 {
+		return nil
+	}
+	prev := PrevPath(path)
+	if err := os.MkdirAll(filepath.Dir(prev), 0755); err != nil {
+		return err
+	}
+	return os.WriteFile(prev, data, 0644)
+}
+
+func previousFileHasData(path string) bool {
+	prev := PrevPath(path)
+	if prev == "" {
+		return false
+	}
+	data, err := os.ReadFile(prev)
+	if err != nil {
+		return false
+	}
+	var st fileState
+	if err := xml.Unmarshal(data, &st); err != nil {
+		return false
+	}
+	return len(st.Roster) > 0 || len(st.Teams) > 0
+}
+
 // OpenSession starts an empty Wettkampf for a new board process.
-// Previous wettkampf.xml is not loaded; the path is still used for this session's saves.
+// Any prior wettkampf.xml with roster/teams (incl. Würfel) is copied to
+// wettkampf.prev.xml first, then the live file is cleared for this session.
 func OpenSession(path string) (*Store, error) {
 	s := &Store{path: path, state: emptyState()}
 	if path == "" {
 		return s, nil
 	}
+	if err := archiveLiveToPrev(path); err != nil {
+		return nil, err
+	}
 	if err := s.Flush(); err != nil {
 		return s, err
 	}
 	return s, nil
+}
+
+// RestorePrevious replaces the in-memory session with wettkampf.prev.xml
+// (roster, teams, WPS dice) and writes it back to the live path.
+func (s *Store) RestorePrevious() (Snapshot, error) {
+	if s == nil {
+		return Snapshot{}, os.ErrInvalid
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prev := PrevPath(s.path)
+	if prev == "" {
+		return s.viewLocked(), fmt.Errorf("no wettkampf path")
+	}
+	data, err := os.ReadFile(prev)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return s.viewLocked(), fmt.Errorf("kein Wettkampf-Backup vorhanden")
+		}
+		return s.viewLocked(), err
+	}
+	var st fileState
+	if err := xml.Unmarshal(data, &st); err != nil {
+		return s.viewLocked(), err
+	}
+	if st.ExpectedPerTeam < 0 {
+		st.ExpectedPerTeam = 0
+	}
+	if st.ExpectedPerTeam == 0 && !strings.Contains(string(data), "expectedPerTeam") {
+		st.ExpectedPerTeam = defaultExpected
+	}
+	if st.NextTeamSeq < 1 {
+		st.NextTeamSeq = 1
+		for _, t := range st.Teams {
+			if n := seqFromID(t.ID); n >= st.NextTeamSeq {
+				st.NextTeamSeq = n + 1
+			}
+		}
+	}
+	s.state = st
+	if err := s.saveLocked(); err != nil {
+		return s.viewLocked(), err
+	}
+	return s.viewLocked(), nil
 }
 
 func seqFromID(id string) int {
@@ -292,6 +425,11 @@ func (s *Store) Observe(snap state.RangeSnapshot) {
 		e.TotalShots = total
 	}
 	e.PredInt, e.PredDec = predictWertung(sumInt, sumDec, n, e.TotalShots)
+	if full, dec := extractWpsShots(snap); len(full) > 0 {
+		e.storeWpsShots(full, dec)
+	} else {
+		e.refreshWpsTotals()
+	}
 	if e.TotalShots > 0 && e.ShotsFired >= e.TotalShots {
 		e.Locked = true
 	}
@@ -460,7 +598,12 @@ func (s *Store) saveLocked() error {
 // View returns the aggregated snapshot.
 func (s *Store) View() Snapshot {
 	if s == nil {
-		return Snapshot{ExpectedPerTeam: defaultExpected, Teams: []TeamView{}, Roster: []RosterView{}}
+		return Snapshot{
+			ExpectedPerTeam: defaultExpected,
+			Teams:           []TeamView{},
+			Roster:          []RosterView{},
+			WpsRanking:      []WpsRankingEntry{},
+		}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -514,9 +657,11 @@ func (s *Store) viewLocked() Snapshot {
 		return roster[i].Club < roster[j].Club
 	})
 	return Snapshot{
-		ExpectedPerTeam: exp,
-		Teams:           teams,
-		Roster:          roster,
+		ExpectedPerTeam:   exp,
+		Teams:             teams,
+		Roster:            roster,
+		WpsRanking:        buildWpsRanking(s.state.Roster),
+		PreviousAvailable: previousFileHasData(s.path),
 	}
 }
 
@@ -573,47 +718,61 @@ func teamUsesDecimal(members []MemberView) bool {
 }
 
 func memberFrom(e fileRoster) MemberView {
+	cat, shots, dice, dSum, best3, total := wpsFieldsFrom(e)
 	return MemberView{
-		Key:        e.Key,
-		Name:       e.Name,
-		Club:       e.Club,
-		Discipline: e.Discipline,
-		PassNumber: e.PassNumber,
-		ClubNumber: e.ClubNumber,
-		SumInt:     e.SumInt,
-		SumDec:     round1(e.SumDec),
-		PredInt:    e.PredInt,
-		PredDec:    round1(e.PredDec),
-		ShotsFired: e.ShotsFired,
-		TotalShots: e.TotalShots,
-		RangeNum:   e.RangeNum,
-		Locked:     e.Locked,
-		HasWertung: e.HasWertung,
-		IsWarmup:   e.IsWarmup,
+		Key:         e.Key,
+		Name:        e.Name,
+		Club:        e.Club,
+		Discipline:  e.Discipline,
+		PassNumber:  e.PassNumber,
+		ClubNumber:  e.ClubNumber,
+		SumInt:      e.SumInt,
+		SumDec:      round1(e.SumDec),
+		PredInt:     e.PredInt,
+		PredDec:     round1(e.PredDec),
+		ShotsFired:  e.ShotsFired,
+		TotalShots:  e.TotalShots,
+		RangeNum:    e.RangeNum,
+		Locked:      e.Locked,
+		HasWertung:  e.HasWertung,
+		IsWarmup:    e.IsWarmup,
+		WpsCategory: cat,
+		WpsShots:    shots,
+		WpsDice:     dice,
+		WpsDiceSum:  dSum,
+		WpsBest3Int: best3,
+		WpsTotal:    total,
 	}
 }
 
 func rosterFrom(e fileRoster) RosterView {
+	cat, shots, dice, dSum, best3, total := wpsFieldsFrom(e)
 	return RosterView{
-		Key:        e.Key,
-		Name:       e.Name,
-		Club:       e.Club,
-		TeamHint:   e.TeamHint,
-		Discipline: e.Discipline,
-		PassNumber: e.PassNumber,
-		ClubNumber: e.ClubNumber,
-		SumInt:     e.SumInt,
-		SumDec:     round1(e.SumDec),
-		PredInt:    e.PredInt,
-		PredDec:    round1(e.PredDec),
-		ShotsFired: e.ShotsFired,
-		TotalShots: e.TotalShots,
-		RangeNum:   e.RangeNum,
-		Locked:     e.Locked,
-		HasWertung: e.HasWertung,
-		IsWarmup:   e.IsWarmup,
-		TeamID:     e.TeamID,
-		Excluded:   e.Excluded,
+		Key:         e.Key,
+		Name:        e.Name,
+		Club:        e.Club,
+		TeamHint:    e.TeamHint,
+		Discipline:  e.Discipline,
+		PassNumber:  e.PassNumber,
+		ClubNumber:  e.ClubNumber,
+		SumInt:      e.SumInt,
+		SumDec:      round1(e.SumDec),
+		PredInt:     e.PredInt,
+		PredDec:     round1(e.PredDec),
+		ShotsFired:  e.ShotsFired,
+		TotalShots:  e.TotalShots,
+		RangeNum:    e.RangeNum,
+		Locked:      e.Locked,
+		HasWertung:  e.HasWertung,
+		IsWarmup:    e.IsWarmup,
+		TeamID:      e.TeamID,
+		Excluded:    e.Excluded,
+		WpsCategory: cat,
+		WpsShots:    shots,
+		WpsDice:     dice,
+		WpsDiceSum:  dSum,
+		WpsBest3Int: best3,
+		WpsTotal:    total,
 	}
 }
 
@@ -624,13 +783,16 @@ func round1(v float64) float64 {
 // Apply applies a config patch from the tile menu and saves immediately.
 func (s *Store) Apply(p Patch) Snapshot {
 	if s == nil {
-		return Snapshot{Teams: []TeamView{}, Roster: []RosterView{}}
+		return Snapshot{Teams: []TeamView{}, Roster: []RosterView{}, WpsRanking: []WpsRankingEntry{}}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	action := strings.ToLower(strings.TrimSpace(p.Action))
 	if p.Reset || action == "reset" {
+		// Keep Würfel/roster recoverable after an intentional clear.
+		_ = s.saveLocked()
+		_ = archiveLiveToPrev(s.path)
 		s.state.Roster = nil
 	}
 	if action == "addteam" {
@@ -662,15 +824,26 @@ func (s *Store) Apply(p Patch) Snapshot {
 		if rp.Excluded != nil {
 			e.Excluded = *rp.Excluded
 		}
-		if e.Excluded {
-			if rp.TeamID != "" {
-				e.TeamID = rp.TeamID
+		if rp.TeamID != nil {
+			if e.Excluded {
+				if *rp.TeamID != "" {
+					e.TeamID = *rp.TeamID
+				}
+			} else {
+				e.TeamID = *rp.TeamID
 			}
-		} else {
-			e.TeamID = rp.TeamID
 		}
 		if rp.Locked != nil {
 			e.Locked = *rp.Locked
+		}
+		if rp.WpsCategory != nil {
+			e.WpsCategory = normalizeWpsCategory(*rp.WpsCategory)
+		}
+		if rp.WpsDice != nil {
+			e.WpsDice = encodeIntCSV(normalizeDice(rp.WpsDice))
+			e.refreshWpsTotals()
+		} else if rp.WpsCategory != nil {
+			e.refreshWpsTotals()
 		}
 	}
 	if p.AssignByClub || action == "assignbyclub" {

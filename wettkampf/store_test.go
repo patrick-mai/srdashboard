@@ -2,11 +2,14 @@ package wettkampf
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
 	"srdashboard/state"
 )
+
+func strPtr(s string) *string { return &s }
 
 func wertungSnap(name, club, team string, rng, shot, total, sumInt int, sumDec float64) state.RangeSnapshot {
 	predInt, predDec := 0, 0.0
@@ -253,7 +256,7 @@ func TestAssignByClubAndResetKeepsTeams(t *testing.T) {
 	s.Observe(wertungSnap("A One", "Heim", "", 1, 10, 40, 100, 100.0))
 	s.Apply(Patch{Action: "addTeam", Name: "Gast"})
 	unlocked := false
-	s.Apply(Patch{Roster: []RosterPatch{{Key: s.View().Roster[0].Key, TeamID: "", Locked: &unlocked}}})
+	s.Apply(Patch{Roster: []RosterPatch{{Key: s.View().Roster[0].Key, TeamID: strPtr(""), Locked: &unlocked}}})
 	v := s.Apply(Patch{Action: "assignByClub"})
 	if v.Roster[0].TeamID == "" {
 		t.Fatalf("not reassigned: %#v", v.Roster[0])
@@ -307,6 +310,58 @@ func TestOpenSessionStartsEmpty(t *testing.T) {
 	if len(v.Roster) != 0 || len(v.Teams) != 0 {
 		t.Fatalf("new session reused prior Wettkampf: %#v", v)
 	}
+	if !v.PreviousAvailable {
+		t.Fatal("expected previousAvailable after archiving prior session")
+	}
+	if _, err := os.Stat(PrevPath(path)); err != nil {
+		t.Fatalf("missing wettkampf.prev.xml: %v", err)
+	}
+}
+
+func TestOpenSessionArchivesDiceAndRestore(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "wettkampf.xml")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Observe(wertungSnap("Jonas Becker", "SV Adler", "Adler I", 1, 5, 5, 45, 45.2))
+	key := s.View().Roster[0].Key
+	cat := WpsCategorySchueler
+	s.Apply(Patch{Roster: []RosterPatch{{
+		Key: key, WpsCategory: &cat, WpsDice: []int{6, 5, 4, 3, 2, 1, 6, 5, 4},
+	}}})
+	if err := s.Flush(); err != nil {
+		t.Fatal(err)
+	}
+
+	s2, err := OpenSession(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(s2.View().Roster); n != 0 {
+		t.Fatalf("session should start empty, roster=%d", n)
+	}
+	view, err := s2.RestorePrevious()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Roster) != 1 {
+		t.Fatalf("restored roster=%d", len(view.Roster))
+	}
+	r := view.Roster[0]
+	if r.Name != "Jonas Becker" {
+		t.Fatalf("name=%q", r.Name)
+	}
+	if r.WpsDiceSum != 36 {
+		t.Fatalf("diceSum=%d want 36", r.WpsDiceSum)
+	}
+	if r.WpsCategory != WpsCategorySchueler {
+		t.Fatalf("category=%q", r.WpsCategory)
+	}
+	if view.WpsRanking[0].Total != r.WpsTotal {
+		t.Fatalf("ranking total=%d want %d", view.WpsRanking[0].Total, r.WpsTotal)
+	}
 }
 
 func TestExcludeShooterFromTeamKeepsRoster(t *testing.T) {
@@ -326,8 +381,8 @@ func TestExcludeShooterFromTeamKeepsRoster(t *testing.T) {
 	d := rosterByNameView(v, "D Four")
 	e := rosterByNameView(v, "E Five")
 	s.Apply(Patch{Roster: []RosterPatch{
-		{Key: d.Key, TeamID: d.TeamID, Excluded: &yes},
-		{Key: e.Key, TeamID: e.TeamID, Excluded: &yes},
+		{Key: d.Key, TeamID: strPtr(d.TeamID), Excluded: &yes},
+		{Key: e.Key, TeamID: strPtr(e.TeamID), Excluded: &yes},
 	}})
 	v = s.View()
 	adler := teamByNameView(v, "Adler I")

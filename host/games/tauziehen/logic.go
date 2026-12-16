@@ -694,11 +694,7 @@ func (gs *GameState) openCompetitionField() {
 }
 
 func marshalState(gs *GameState) (logicapi.SessionState, error) {
-	b, err := json.Marshal(gs)
-	if err != nil {
-		return nil, err
-	}
-	return logicapi.SessionState(b), nil
+	return gameutil.MarshalState(gs)
 }
 
 func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
@@ -719,8 +715,7 @@ func unmarshalState(sess logicapi.SessionState) (*GameState, error) {
 }
 
 func marshalWithEvents(gs *GameState, events []logicapi.PluginEvent) (logicapi.SessionState, []logicapi.PluginEvent, error) {
-	st, err := marshalState(gs)
-	return st, events, err
+	return gameutil.MarshalWithEvents(gs, events)
 }
 
 var _ logicapi.ExtendedLogic = (*Logic)(nil)

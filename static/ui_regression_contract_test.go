@@ -5,7 +5,7 @@ import "testing"
 func TestUIRegressionCoversReadabilityGlitches(t *testing.T) {
 	py := readRepoFile(t, "scripts", "ui_regression.py")
 	mustContain(t, py, "READABILITY_JS",
-		"hall/tablet captures must run a DOM readability pass, not only leftover-space scrollbars")
+		"Masterdisplay/tablet captures must run a DOM readability pass, not only leftover-space scrollbars")
 	mustContain(t, py, "clipHits",
 		"the Regeln overflow was clipped button text; leftover-space scrollbars never saw it")
 	mustContain(t, py, "slimLabelLeak",
@@ -25,7 +25,7 @@ func TestUIRegressionCoversReadabilityGlitches(t *testing.T) {
 	mustContain(t, py, "standings text wrapped",
 		"a wrapHits result must fail the UI run, not only sit in the JSON")
 	mustContain(t, py, `("Alex", "Alpha")`,
-		"Ludo hall capture must use long names, not Test B1")
+		"Ludo Masterdisplay capture must use long names, not Test B1")
 	mustContain(t, py, "shooter=names[r - 1]",
 		"Ludo play must put the long names on every lane, not only stand 1")
 	mustContain(t, py, "for r in range(1, 7):",
@@ -37,21 +37,21 @@ func TestUIRegressionCoversReadabilityGlitches(t *testing.T) {
 	mustContain(t, py, "pageerror",
 		"uncaught JS must fail the UI run, not only a screenshot")
 	mustContain(t, py, `("compact", self.compact)`,
-		"each game capture must include the /compact hall without the disc")
+		"each game capture must include the /compact Masterdisplay without the disc")
 	mustContain(t, py, `BASE + "/compact"`,
 		"compact page loads /compact like shooter loads /1")
 	mustContain(t, py, `play_classic("analyse")`,
-		"Analyse is a hall display; the UI run must open it, not only Classic Range")
+		"Analyse is a Masterdisplay; the UI run must open it, not only Classic Range")
 	mustContain(t, py, "play_darts()",
-		"Darts is a hall game; the UI run must open it and throw a leg")
+		"Darts is a Masterdisplay game; the UI run must open it and throw a leg")
 	mustContain(t, py, "play_munitionstest()",
-		"Munitionstest is a hall display; the UI run must open the master list")
+		"Munitionstest is a Masterdisplay; the UI run must open the master list")
 	mustContain(t, py, `menu_item="LG 2 Schuss"`,
 		"Analyse UI play must finish a short program so the same shooter can start again")
 	mustContain(t, py, "arg=archived_id",
 		"Playwright wait_for_function only accepts the frozen result id as a keyword arg")
 	mustContain(t, py, "sessionResultLive",
-		"after the new start the hall must keep the archived Analyse panel frozen")
+		"after the new start the Masterdisplay must keep the archived Analyse panel frozen")
 	mustContain(t, py, "series click swapped in the live Scheibe",
 		"series review on the frozen start must not paint the live Bahn")
 	mustContain(t, py, `msg.location`,
@@ -65,7 +65,7 @@ func TestReadmeCaptureMixesClassicDisciplines(t *testing.T) {
 	mustContain(t, py, `"LP 40 Schuss"`,
 		"at least one stand must be Luftpistole, not another LG 40")
 	mustContain(t, py, `"KK 40 Schuss"`,
-		"at least one stand must be Kleinkaliber so the hall shows the 50 m face")
+		"at least one stand must be Kleinkaliber so the Masterdisplay shows the 50 m face")
 	mustContain(t, py, `"LG 40 Schuss"`,
 		"stand 1 stays LG 40 for the shooter screenshot")
 	mustContain(t, py, `"LG 30 Schuss Auflage"`,

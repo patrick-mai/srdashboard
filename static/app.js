@@ -3,7 +3,7 @@
     const params = new URLSearchParams(location.search);
     const qDisplay = params.get('display');
     const qRange = params.get('range');
-    if (qDisplay === 'shooter' || qDisplay === 'master' || qDisplay === 'config' || qDisplay === 'compact') {
+    if (qDisplay === 'shooter' || qDisplay === 'master' || qDisplay === 'config' || qDisplay === 'compact' || qDisplay === 'wps') {
       return {
         display: qDisplay,
         rangeNum: qDisplay === 'shooter' ? (parseInt(qRange, 10) || 1) : null
@@ -14,6 +14,9 @@
     }
     if (/^\/compact\/?$/.test(location.pathname)) {
       return { display: 'compact', rangeNum: null };
+    }
+    if (/^\/wps\/?$/.test(location.pathname)) {
+      return { display: 'wps', rangeNum: null };
     }
     const m = location.pathname.match(/^\/(\d+)\/?$/);
     if (m) {
@@ -165,18 +168,28 @@
     const chrome = document.getElementById('master-chrome');
     const shooter = document.getElementById('shooter-app');
     const config = document.getElementById('config-app');
+    const wps = document.getElementById('wps-app');
     if (display === 'shooter') {
       if (chrome) chrome.hidden = true;
       if (config) config.hidden = true;
+      if (wps) wps.hidden = true;
       if (shooter) shooter.hidden = false;
     } else if (display === 'config') {
       if (chrome) chrome.hidden = true;
       if (shooter) shooter.hidden = true;
+      if (wps) wps.hidden = true;
       if (config) config.hidden = false;
       document.body.classList.add('config-display');
+    } else if (display === 'wps') {
+      if (chrome) chrome.hidden = true;
+      if (shooter) shooter.hidden = true;
+      if (config) config.hidden = true;
+      if (wps) wps.hidden = false;
+      document.body.classList.add('wps-display');
     } else {
       if (shooter) shooter.hidden = true;
       if (config) config.hidden = true;
+      if (wps) wps.hidden = true;
       if (chrome) chrome.hidden = false;
       if (display === 'compact') document.body.classList.add('compact-display');
     }

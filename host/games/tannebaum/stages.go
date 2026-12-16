@@ -3,6 +3,8 @@ package tannebaum
 import (
 	"math"
 	"strconv"
+
+	"srdashboard/host/games/gameutil"
 )
 
 const (
@@ -184,16 +186,6 @@ func ownStrikeValue(leaves map[string]int, mapped float64) (float64, bool) {
 	return bestFillLeaf(leaves, mapped)
 }
 
-func rawShotValue(dec float64, full int) float64 {
-	if dec > 0 {
-		return dec
-	}
-	if full > 0 {
-		return float64(full)
-	}
-	return 0
-}
-
 func fmtFloat1(v float64) string {
 	r := math.Round(v*10) / 10
 	i := int(math.Floor(r + 1e-9))
@@ -204,5 +196,5 @@ func fmtFloat1(v float64) string {
 	if frac > 9 {
 		frac = 9
 	}
-	return itoa(i) + "." + itoa(frac)
+	return gameutil.Itoa(i) + "." + gameutil.Itoa(frac)
 }

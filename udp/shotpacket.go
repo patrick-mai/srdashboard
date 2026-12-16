@@ -29,7 +29,20 @@ type ShotPacketOpts struct {
 }
 
 // BuildShotPacket returns JSON bytes for a DISAG Event/Shot message.
+// A hole that fails ValidateShot is moved onto the teiler band so synthetic
+// generators still produce a shot the listener will accept.
 func BuildShotPacket(opts ShotPacketOpts) ([]byte, error) {
+	return buildShotPacket(opts, true)
+}
+
+// BuildMeasuredShotPacket is the same envelope with the given coordinates
+// kept. A Meyton measurement must not be moved onto a synthetic hole; the
+// listener still validates on ingest.
+func BuildMeasuredShotPacket(opts ShotPacketOpts) ([]byte, error) {
+	return buildShotPacket(opts, false)
+}
+
+func buildShotPacket(opts ShotPacketOpts, relocate bool) ([]byte, error) {
 	rng := opts.Range
 	if rng <= 0 {
 		rng = 1
@@ -48,7 +61,7 @@ func BuildShotPacket(opts ShotPacketOpts) ([]byte, error) {
 		DecValue:  opts.DecValue,
 		DiscType:  disc,
 	}
-	if err := ValidateShot(probe); err != nil {
+	if err := ValidateShot(probe); err != nil && relocate {
 		x, y, dist = PlaceShotForDisc(disc, opts.DecValue, opts.Range)
 	}
 	obj := map[string]any{
@@ -111,7 +124,7 @@ func SendShotPacket(addr string, opts ShotPacketOpts) error {
 	return SendRawPacket(addr, data)
 }
 
-// SendRawPacket sends pre-built JSON to a UDP host:port (e.g. "127.0.0.1:30169").
+// SendRawPacket sends pre-built JSON to a UDP host:port (e.g. "127.0.0.1:5000").
 func SendRawPacket(addr string, data []byte) error {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {

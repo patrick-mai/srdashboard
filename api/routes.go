@@ -75,6 +75,7 @@ func (h *Handlers) PluginGet(w http.ResponseWriter, r *http.Request) {
 
 var rangePath = regexp.MustCompile(`^/(\d+)/?$`)
 var compactPath = regexp.MustCompile(`^/compact/?$`)
+var wpsPath = regexp.MustCompile(`^/wps/?$`)
 
 // StaticOptions configures SPA + static file serving for a mux.
 type StaticOptions struct {
@@ -97,8 +98,8 @@ func RegisterAdminRoutes(mux *http.ServeMux, h *Handlers, hub *Hub, static Stati
 	mux.HandleFunc("/api/qr.png", h.QR)
 	mux.HandleFunc("/api/qr/formats", h.QRFormats)
 	mux.HandleFunc("/api/analyse/results", h.AnalyseResults)
+	mux.HandleFunc("/api/scatt", h.Scatt)
 	mux.HandleFunc("/api/config", h.Config)
-	mux.HandleFunc("/api/historic", h.Historic)
 	mux.HandleFunc("/api/recovery/replay", h.RecoveryReplay)
 	mux.HandleFunc("/api/plugins/active", h.PluginsActiveList)
 	mux.HandleFunc("/api/plugins/session", h.PluginSession)
@@ -124,8 +125,8 @@ func RegisterPublicRoutes(mux *http.ServeMux, h *Handlers, hub *Hub, static Stat
 	mux.HandleFunc("/api/qr.png", methodGetOnly(h.QR))
 	mux.HandleFunc("/api/qr/formats", methodGetOnly(h.QRFormats))
 	mux.HandleFunc("/api/analyse/results", methodGetOnly(h.AnalyseResults))
+	mux.HandleFunc("/api/scatt", h.Scatt)
 	mux.HandleFunc("/api/config", methodGetOnly(h.Config))
-	mux.HandleFunc("/api/historic", methodGetOnly(h.Historic))
 	mux.HandleFunc("/api/plugins/active", h.PluginsActiveList)
 	mux.HandleFunc("/api/plugins/session", h.PluginSession)
 	mux.HandleFunc("/api/plugins", h.PluginsList)
@@ -152,6 +153,7 @@ func methodGetOnly(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func registerStatic(mux *http.ServeMux, opt StaticOptions) {
+	mux.HandleFunc("/stand.apk", ServeStandAPK)
 	serveIndex := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache, must-revalidate")
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -184,7 +186,7 @@ func registerStatic(mux *http.ServeMux, opt StaticOptions) {
 			serveIndex(w, r)
 			return
 		}
-		if rangePath.MatchString(path) || compactPath.MatchString(path) || path == "/" || path == "/index.html" {
+		if rangePath.MatchString(path) || compactPath.MatchString(path) || wpsPath.MatchString(path) || path == "/" || path == "/index.html" {
 			serveIndex(w, r)
 			return
 		}

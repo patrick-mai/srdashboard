@@ -116,33 +116,7 @@ func (h *Handlers) PluginByID(w http.ResponseWriter, r *http.Request) {
 	path = strings.Trim(path, "/")
 	parts := strings.Split(path, "/")
 	if len(parts) == 1 && parts[0] != "" {
-		if r.Method != http.MethodGet {
-			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		ap, err := h.Plugins.Get(parts[0])
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		resp := map[string]any{
-			"id":          parts[0],
-			"label":       ap.Manifest.Label,
-			"version":     ap.Manifest.Version,
-			"description": ap.Manifest.Description,
-			"kind":        ap.Manifest.Kind,
-			"mode":        ap.Manifest.Mode,
-			"defaults":    h.Plugins.MergedConfig(parts[0]),
-			"manifest":    ap.Manifest,
-			"viewUrl":     pluginAssetURL(parts[0], ap.Manifest.Entrypoints.View),
-			"assetsBase":  pluginAssetURL(parts[0], ap.Manifest.AssetsDir),
-			"rulebookUrl": h.pluginRulebookURL(ap),
-		}
-		if ap.Logic != nil {
-			resp["configSchema"] = ap.Logic.ConfigSchema()
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(resp)
+		h.PluginGet(w, r)
 		return
 	}
 	if len(parts) == 2 && parts[1] == "config" {

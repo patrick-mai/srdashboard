@@ -34,7 +34,7 @@ type program struct {
 }
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:30169", "UDP host:port")
+	addr := flag.String("addr", "127.0.0.1:5000", "UDP host:port")
 	warmupN := flag.Int("warmup", 5, "Probe shots per range")
 	compN := flag.Int("comp", 0, "Competition shots per range (0 = full ProgramN)")
 	already := flag.Int("already", 0, "Wertung shots already on each range; send the rest of the program")

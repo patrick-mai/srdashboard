@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"strings"
+	"sync"
 	"time"
 
 	"srdashboard/state"
@@ -42,13 +43,21 @@ type Listener struct {
 	fwdLogAt time.Time
 	seen     [forwardSeenSlots]uint64
 	seenI    int
+
+	traceMu   sync.Mutex
+	traceFrom map[int]*net.UDPAddr
+	calSent   map[int]calMemo
 }
 
 // NewListener creates a UDP listener on the given port.
 // forward is udpForward (host:port or bare port); empty disables resend.
+// The port is the caller's (config.xml udpPort). This binds the IPv4 wildcard
+// 0.0.0.0 so OpticScore unicast and tablet broadcasts (255.255.255.255 and the
+// subnet broadcast) both arrive. Network "udp" with a nil IP often binds the
+// IPv6 wildcard, which can miss IPv4 limited broadcasts.
 func NewListener(port int, st *state.LiveState, forward string) (*Listener, error) {
-	addr := &net.UDPAddr{Port: port}
-	conn, err := net.ListenUDP("udp", addr)
+	addr := &net.UDPAddr{IP: net.IPv4zero, Port: port}
+	conn, err := net.ListenUDP("udp4", addr)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +172,7 @@ func (l *Listener) dispatch(data []byte, src *net.UDPAddr) {
 			l.logForwardErr(err)
 		}
 	}
+	l.rememberTrace(data, src)
 	l.handlePacket(data)
 }
 

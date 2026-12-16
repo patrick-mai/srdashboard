@@ -15,7 +15,7 @@ import (
 const decMax = 10.9
 
 func main() {
-	addr := "127.0.0.1:30169"
+	addr := "127.0.0.1:5000"
 	rng := rand.New(rand.NewSource(time.Now().UnixNano()))
 
 	first := []string{"Anna", "Max", "Lena", "Tom", "Sarah", "Felix", "Mia", "Jonas", "Emma", "Luca", "Sophie", "Paul", "Laura", "Tim", "Nina", "Ben"}

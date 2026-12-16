@@ -1,6 +1,10 @@
 package darts
 
-import "math"
+import (
+	"math"
+
+	"srdashboard/host/games/gameutil"
+)
 
 // Measured radii from the photographed sheet, millimetres from the bull.
 // 100 DSG = 1 mm. A boundary belongs to the inner zone (r <= outer edge).
@@ -107,7 +111,7 @@ func numberedHit(n, mult int) Hit {
 		Number:     n,
 		Multiplier: mult,
 		Points:     n * mult,
-		Label:      prefix + itoa(n),
+		Label:      prefix + gameutil.Itoa(n),
 		IsDouble:   mult == 2,
 	}
 }
@@ -134,18 +138,4 @@ func CalibrationScale(x, y int) (float64, bool) {
 		return 0, false
 	}
 	return r / AssumedOuterDoubleDSG, true
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [4]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
 }

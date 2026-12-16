@@ -434,7 +434,7 @@ window.SRPluginViews = window.SRPluginViews || {};
       return;
     }
 
-    // Hall has no "own" stand — show every tree at the same size. The old
+    // The Masterdisplay has no "own" stand — show every tree at the same size. The old
     // primary + mini row left Stands 2–6 tiny and clipped at the bottom-left.
     if (!focusContenderId) {
       const cols = contenders.length <= 4 ? 2 : 3;

@@ -6,7 +6,7 @@ Requires a running dashboard on the default ports:
     ./srdashboard.exe
     python scripts/capture_readme_screenshots.py
 
-Hall shots: 1920x1080. Shooter: 1280x800. QR dialog is cropped to the modal.
+Masterdisplay shots: 1920x1080. Shooter: 1280x800. QR dialog is cropped to the modal.
 
 Release captures must not burst UDP. OpticScore datagrams vanish if the next
 packet arrives before the listener has applied the last one; games then skip
@@ -18,7 +18,7 @@ currentRound advances before the next round. Do not stack the next shot on a
 lane that has not finished this round.
 
 Classic Range README shots mix LG / LP / KK (and Auflage) across the six
-stands so the hall shows three target faces. Stand 1 stays LG 40 for the
+stands so the Masterdisplay shows three target faces. Stand 1 stays LG 40 for the
 shooter screenshot. Other games keep DiscType LG.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ import ui_regression as u  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("SRDASH_SCREENSHOT_DIR", ROOT / "screenshots"))
-HALL = {"width": 1920, "height": 1080}
+MASTERDISPLAY = {"width": 1920, "height": 1080}
 SHOOTER = {"width": 1280, "height": 800}
 
 NAMES = [
@@ -54,7 +54,7 @@ u.UDP = ("127.0.0.1", int(os.environ.get("SRDASH_UDP", "30169")))
 u.SHOT_GAP = float(os.environ.get("SRDASH_SHOT_GAP", "0.25"))
 
 
-# Per-stand OpticScore programs for Classic Range hall captures (mixed faces).
+# Per-stand OpticScore programs for Classic Range Masterdisplay captures (mixed faces).
 # Index is range number minus one. LP/KK must use band 80 or ValidateShot drops them.
 CLASSIC_RANGE_PROGRAMS = [
     {"disc": "LG", "menu": "LG 40 Schuss", "band": 25.0, "shots": 40, "mean": 10.34},
@@ -219,26 +219,26 @@ def fill_classic():
             print("  competition %d/%d" % (i + 1, max_comp))
 
 
-def capture_classic(hall, shooter, with_qr=True, fill=True):
+def capture_classic(masterdisplay, shooter, with_qr=True, fill=True):
     if fill:
         fill_classic()
         assert_active("classic-range")
-    goto(hall, "/")
-    hall.wait_for_selector(".range-qr-btn")
-    shot(hall, "classic-range-master.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".range-qr-btn")
+    shot(masterdisplay, "classic-range-master.png")
     goto(shooter, "/1/")
     shot(shooter, "classic-range-shooter.png")
 
     if with_qr:
-        hall.locator('.range-panel[data-range="1"] .range-qr-btn').click()
-        hall.wait_for_selector("#qr-result-img")
-        hall.wait_for_function(
+        masterdisplay.locator('.range-panel[data-range="1"] .range-qr-btn').click()
+        masterdisplay.wait_for_selector("#qr-result-img")
+        masterdisplay.wait_for_function(
             "() => { const i = document.getElementById('qr-result-img'); return i && i.complete && i.naturalWidth > 0; }",
             timeout=15000,
         )
-        hall.wait_for_timeout(200)
-        shot(hall, "classic-range-qr.png")
-        hall.locator(".qr-result-dialog").screenshot(path=str(OUT / ".staging" / "classic-range-qr-dialog.png"))
+        masterdisplay.wait_for_timeout(200)
+        shot(masterdisplay, "classic-range-qr.png")
+        masterdisplay.locator(".qr-result-dialog").screenshot(path=str(OUT / ".staging" / "classic-range-qr-dialog.png"))
         dialog_src = OUT / ".staging" / "classic-range-qr-dialog.png"
         dialog_dest = OUT / "classic-range-qr-dialog.png"
         try:
@@ -248,33 +248,33 @@ def capture_classic(hall, shooter, with_qr=True, fill=True):
             alt = OUT / "classic-range-qr-dialog-new.png"
             shutil.copyfile(dialog_src, alt)
             print("dest locked (%s); wrote" % exc, alt)
-        hall.locator(".qr-result-close").click()
-        hall.wait_for_timeout(150)
+        masterdisplay.locator(".qr-result-close").click()
+        masterdisplay.wait_for_timeout(150)
 
     u.activate("classic-range-condensed")
     assert_active("classic-range-condensed")
-    goto(hall, "/")
-    hall.wait_for_selector(".crc-view .range-target svg", timeout=20000)
-    hall.wait_for_timeout(400)
-    shot(hall, "classic-range-condensed.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".crc-view .range-target svg", timeout=20000)
+    masterdisplay.wait_for_timeout(400)
+    shot(masterdisplay, "classic-range-condensed.png")
 
 
-def capture_condensed(hall):
+def capture_condensed(masterdisplay):
     u.activate("classic-range-condensed")
     assert_active("classic-range-condensed")
-    goto(hall, "/")
-    hall.wait_for_selector(".crc-view .range-target svg", timeout=20000)
-    hall.wait_for_timeout(500)
-    shot(hall, "classic-range-condensed.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".crc-view .range-target svg", timeout=20000)
+    masterdisplay.wait_for_timeout(500)
+    shot(masterdisplay, "classic-range-condensed.png")
 
 
-def capture_menu(hall):
+def capture_menu(masterdisplay):
     u.activate("classic-range")
-    goto(hall, "/")
-    hall.locator("#menu-toggle").click()
-    hall.wait_for_timeout(350)
-    shot(hall, "classic-range-menu.png")
-    hall.locator("#menu-toggle").click()
+    goto(masterdisplay, "/")
+    masterdisplay.locator("#menu-toggle").click()
+    masterdisplay.wait_for_timeout(350)
+    shot(masterdisplay, "classic-range-menu.png")
+    masterdisplay.locator("#menu-toggle").click()
 
 
 def race_state():
@@ -304,7 +304,7 @@ def send_autorennen_round(values, n, warmup=False):
         send_shot(r, values[r - 1], warmup=warmup, n=n, menu="LG 10 Schuss")
 
 
-def capture_autorennen(hall):
+def capture_autorennen(masterdisplay):
     put_plugin_config("autorennen", {"circuitId": "hafenpark", "fieldEventsEnabled": False})
     u.reset_live()
     u.activate("autorennen")
@@ -323,9 +323,9 @@ def capture_autorennen(hall):
         wait_autorennen_round(rnd + 1)
         time.sleep(0.35)
     assert_active("autorennen")
-    goto(hall, "/")
-    hall.wait_for_selector(".ar-track-host svg", timeout=15000)
-    hall.wait_for_function(
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".ar-track-host svg", timeout=15000)
+    masterdisplay.wait_for_function(
         """() => {
           const img = document.querySelector('.ar-track-host svg image');
           if (!img) return false;
@@ -337,15 +337,15 @@ def capture_autorennen(hall):
         }""",
         timeout=15000,
     )
-    hall.wait_for_timeout(500)
-    body = hall.inner_text("body")
+    masterdisplay.wait_for_timeout(500)
+    body = masterdisplay.inner_text("body")
     if "Unterschiedliche" in body:
         print("autorennen still showing shot-count warning; capturing anyway")
-    shot(hall, "autorennen.jpg", jpeg=True)
+    shot(masterdisplay, "autorennen.jpg", jpeg=True)
     put_plugin_config("autorennen", {})
 
 
-def capture_fox(hall):
+def capture_fox(masterdisplay):
     u.activate("fox-on-the-run")
     u.control("reset")
     u.control("sync_live", {"live": live_field()})
@@ -374,24 +374,24 @@ def capture_fox(hall):
             continue
         dec = 9.2 if turn == fox else 10.5
         send_shot(int(turn), dec, n=100 + i)
-    goto(hall, "/")
-    hall.wait_for_selector(".fox-revier-wrap svg, .fox-scheibe-wrap svg", timeout=15000)
-    hall.wait_for_timeout(300)
-    shot(hall, "fox-on-the-run.jpg", jpeg=True)
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".fox-revier-wrap svg, .fox-scheibe-wrap svg", timeout=15000)
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, "fox-on-the-run.jpg", jpeg=True)
 
 
-def capture_tannebaum(hall, plugin_id, filename):
+def capture_tannebaum(masterdisplay, plugin_id, filename):
     seq = [5, 6, 7, 8.0, 8.5, 9.0, 9.5, 10.0]
     start_game(plugin_id, shots=40)
     for r in range(1, u.RANGES + 1):
         for i, v in enumerate(seq):
             send_shot(r, v, n=i + r * 10)
-    goto(hall, "/")
-    hall.wait_for_timeout(300)
-    shot(hall, filename)
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, filename)
 
 
-def capture_ludo(hall):
+def capture_ludo(masterdisplay):
     start_game("ludo", shots=40)
     for r in range(1, u.RANGES + 1):
         send_shot(r, 10.0, n=1)
@@ -400,23 +400,23 @@ def capture_ludo(hall):
             send_shot(r, 10.5 if (n + r) % 3 else 9.5, n=10 + n)
         time.sleep(0.3)
     assert_active("ludo")
-    goto(hall, "/")
-    hall.wait_for_selector(".ld-board-svg", timeout=15000)
-    hall.wait_for_timeout(300)
-    shot(hall, "ludo.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_selector(".ld-board-svg", timeout=15000)
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, "ludo.png")
 
 
-def capture_barrikade(hall):
+def capture_barrikade(masterdisplay):
     start_game("barrikade", shots=40)
     for n in range(10):
         for r in range(1, u.RANGES + 1):
             send_shot(r, 10.0 if n % 4 == 3 else 10.5, n=n)
-    goto(hall, "/")
-    hall.wait_for_timeout(300)
-    shot(hall, "barrikade.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, "barrikade.png")
 
 
-def capture_bingo(hall):
+def capture_bingo(masterdisplay):
     start_game("zehner-bingo", shots=40)
     _, vm = u.phase_of(u.session())
     values = ((vm or {}).get("game") or {}).get("cardValues") or []
@@ -425,12 +425,12 @@ def capture_bingo(hall):
     for r in range(2, u.RANGES + 1):
         for i, v in enumerate(values[:3]):
             send_shot(r, float(v), n=20 + i)
-    goto(hall, "/")
-    hall.wait_for_timeout(300)
-    shot(hall, "zehner-bingo.png")
-    goto(hall, "/compact")
-    hall.wait_for_timeout(300)
-    shot(hall, "zehner-bingo-compact.png")
+    goto(masterdisplay, "/")
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, "zehner-bingo.png")
+    goto(masterdisplay, "/compact")
+    masterdisplay.wait_for_timeout(300)
+    shot(masterdisplay, "zehner-bingo-compact.png")
 
 
 def capture_recovery(page):
@@ -464,33 +464,33 @@ def main():
             browser = p.chromium.launch(channel="msedge", headless=True, args=["--disable-gpu"])
         except Exception:
             browser = p.chromium.launch(headless=True)
-        hall = browser.new_page(viewport=HALL)
+        masterdisplay = browser.new_page(viewport=MASTERDISPLAY)
         shooter = browser.new_page(viewport=SHOOTER)
         try:
             if want("classic"):
-                capture_classic(hall, shooter, with_qr=True, fill=True)
+                capture_classic(masterdisplay, shooter, with_qr=True, fill=True)
             elif want("condensed"):
-                capture_condensed(hall)
+                capture_condensed(masterdisplay)
             if want("classic-views"):
-                capture_classic(hall, shooter, with_qr=True, fill=False)
+                capture_classic(masterdisplay, shooter, with_qr=True, fill=False)
             if want("menu"):
-                capture_menu(hall)
+                capture_menu(masterdisplay)
             if want("autorennen"):
-                capture_autorennen(hall)
+                capture_autorennen(masterdisplay)
             if want("fox"):
-                capture_fox(hall)
+                capture_fox(masterdisplay)
             if want("tannebaum-einzel"):
-                capture_tannebaum(hall, "tannebaum-einzel", "tannebaum-einzel.png")
+                capture_tannebaum(masterdisplay, "tannebaum-einzel", "tannebaum-einzel.png")
             if want("tannebaum-team"):
-                capture_tannebaum(hall, "tannebaum-team", "tannebaum-team.png")
+                capture_tannebaum(masterdisplay, "tannebaum-team", "tannebaum-team.png")
             if want("ludo"):
-                capture_ludo(hall)
+                capture_ludo(masterdisplay)
             if want("barrikade"):
-                capture_barrikade(hall)
+                capture_barrikade(masterdisplay)
             if want("bingo"):
-                capture_bingo(hall)
+                capture_bingo(masterdisplay)
             if want("recovery"):
-                capture_recovery(hall)
+                capture_recovery(masterdisplay)
             if not only:
                 u.activate("classic-range")
                 u.reset_live()

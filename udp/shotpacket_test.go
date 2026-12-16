@@ -2,6 +2,7 @@ package udp
 
 import (
 	"encoding/json"
+	"math"
 	"testing"
 	"time"
 
@@ -111,5 +112,25 @@ func TestBuildShotPacketLPUsesPistolBand(t *testing.T) {
 	}
 	if shot.DiscType != "LP" {
 		t.Fatalf("disc %q", shot.DiscType)
+	}
+}
+
+func TestBuildMeasuredShotPacketKeepsCoordinates(t *testing.T) {
+	data, err := BuildMeasuredShotPacket(ShotPacketOpts{
+		Range: 1, X: 5000, Y: -4000, Distance: math.Hypot(5000, 4000), DecValue: 10.9,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var msg Message
+	if err := json.Unmarshal(data, &msg); err != nil {
+		t.Fatal(err)
+	}
+	var shot state.ShotPayload
+	if err := json.Unmarshal(msg.Objects[0], &shot); err != nil {
+		t.Fatal(err)
+	}
+	if shot.X != 5000 || shot.Y != -4000 {
+		t.Fatalf("measured hole moved to %d,%d", shot.X, shot.Y)
 	}
 }

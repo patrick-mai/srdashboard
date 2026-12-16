@@ -26,7 +26,7 @@ window.SRPluginViews['classic-range'] = function render(container, viewModel, as
   if (!core || !container) return;
 
   const paint = function () {
-    if (core.getHallPluginId && core.getHallPluginId() && core.getHallPluginId() !== 'classic-range') return;
+    if (core.getMasterdisplayPluginId && core.getMasterdisplayPluginId() && core.getMasterdisplayPluginId() !== 'classic-range') return;
     if (typeof core.setTargetAssetBase === 'function' && assetsBase) {
       core.setTargetAssetBase(assetsBase);
     }

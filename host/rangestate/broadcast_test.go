@@ -119,7 +119,7 @@ func TestSharedModeBroadcastsSessionOnce(t *testing.T) {
 }
 
 // Shared games send one plugin_session (range 1) to every client. A shot on
-// stand 2 must still put events on that payload, or hall/tablets stay silent.
+// stand 2 must still put events on that payload, or Masterdisplay/tablets stay silent.
 func TestSharedShotOnNonFirstRangeBroadcastsEvents(t *testing.T) {
 	m, b := newSharedManager(t, 2)
 	startRace(t, m, 2)

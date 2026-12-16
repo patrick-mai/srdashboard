@@ -311,7 +311,7 @@ window.SRPluginViews = window.SRPluginViews || {};
   function cardsCols(n) {
     if (n <= 1) return 1;
     if (n <= 4) return 2;
-    if (n <= 6) return 3; // 6 stands → 3×2, the usual hall
+    if (n <= 6) return 3; // 6 stands → 3×2, the usual Masterdisplay
     if (n <= 9) return 3;
     return 4;
   }

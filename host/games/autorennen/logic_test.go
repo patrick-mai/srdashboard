@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"srdashboard/host/games/gameutil"
 	"srdashboard/host/logicapi"
 	"srdashboard/state"
 )
@@ -30,15 +31,15 @@ func TestInitAndViewModel(t *testing.T) {
 
 func TestHoleInHoleOverlap(t *testing.T) {
 	// identical centers → full overlap
-	if r := circleOverlapRatio(0, 0, 0, 0, 100); r < 0.99 {
+	if r := gameutil.CircleOverlapRatio(0, 0, 0, 0, 100); r < 0.99 {
 		t.Fatalf("identical = %v", r)
 	}
 	// far apart
-	if r := circleOverlapRatio(0, 0, 1000, 0, 100); r > 0.01 {
+	if r := gameutil.CircleOverlapRatio(0, 0, 1000, 0, 100); r > 0.01 {
 		t.Fatalf("far = %v", r)
 	}
 	// partial
-	r := circleOverlapRatio(0, 0, 50, 0, 100)
+	r := gameutil.CircleOverlapRatio(0, 0, 50, 0, 100)
 	if r < 0.5 || r > 0.9 {
 		t.Fatalf("partial = %v", r)
 	}
