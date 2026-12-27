@@ -381,7 +381,7 @@ def capture_fox(masterdisplay):
 
 
 def capture_tannebaum(masterdisplay, plugin_id, filename):
-    seq = [5, 6, 7, 8.0, 8.5, 9.0, 9.5, 10.0]
+    seq = [3, 4, 5, 6.0, 6.5, 7.5, 8.5, 9.0]
     start_game(plugin_id, shots=40)
     for r in range(1, u.RANGES + 1):
         for i, v in enumerate(seq):
@@ -471,7 +471,8 @@ def main():
                 capture_classic(masterdisplay, shooter, with_qr=True, fill=True)
             elif want("condensed"):
                 capture_condensed(masterdisplay)
-            if want("classic-views"):
+            if want("classic-views") and not want("classic"):
+                u.activate("classic-range")
                 capture_classic(masterdisplay, shooter, with_qr=True, fill=False)
             if want("menu"):
                 capture_menu(masterdisplay)

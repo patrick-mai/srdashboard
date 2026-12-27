@@ -241,6 +241,13 @@ body.wps-snow-off .wps-snow {
   margin-top: 0.15rem;
 }
 
+.wps-run {
+  display: block;
+  color: var(--wps-gold);
+  font-size: 0.8rem;
+  margin-top: 0.15rem;
+}
+
 .wps-shots {
   display: flex;
   gap: 0.3rem;

@@ -17,7 +17,10 @@ func TestMapShotDownRounding(t *testing.T) {
 	}{
 		{7.9, StageA, 7, true},
 		{10.9, StageA, 10, true},
-		{4.9, StageA, 0, false},
+		{4.9, StageA, 4, true},
+		{2.9, StageA, 0, false},
+		{6.2, StageB, 6.0, true},
+		{5.9, StageB, 0, false},
 		{8.7, StageB, 8.5, true},
 		{9.99, StageB, 9.5, true},
 		{10.4, StageB, 10, true},
@@ -59,8 +62,13 @@ func TestEinzelOwnStrikeAndWin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Clear A(5–7), then B(8–10), then remaining A(8–10), then C.
-	ordered := []float64{5, 6, 7, 8.0, 8.5, 9.0, 9.5, 10.0, 8.1, 9.1, 10.1, 10.5, 10.6, 10.7, 10.8, 10.9}
+	// Clear A below B, then every B half, then the remaining A rings, then C.
+	ordered := []float64{
+		3, 4, 5,
+		6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0,
+		6, 7, 8, 9, 10,
+		10.5, 10.6, 10.7, 10.8, 10.9,
+	}
 
 	for _, v := range ordered {
 		var ev []logicapi.PluginEvent
@@ -135,7 +143,7 @@ func TestHighShotFillsRemainingOwnANotGift(t *testing.T) {
 	for _, v := range []float64{10.5, 10.6, 10.7, 10.8, 10.9} {
 		strikeLeaf(c.Stages[StageC], v)
 	}
-	for _, v := range []float64{8.0, 8.5, 9.0, 9.5, 10.0} {
+	for _, v := range []float64{6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0} {
 		strikeLeaf(c.Stages[StageB], v)
 	}
 	for _, v := range []float64{8.0, 9.0, 10.0} {
@@ -175,12 +183,14 @@ func TestGiftWhenOwnStageLeafGone(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Range 1 clears A(5)
-	sess, _, err = l.OnShotCtx(sess, logicapi.ShotContext{
-		RangeNum: 1, Shot: state.Shot{DecValue: 5.2, FullValue: 5},
-	})
-	if err != nil {
-		t.Fatal(err)
+	// Range 1 clears every A needle a 5 can still reach (3, 4, then 5).
+	for _, v := range []float64{3.2, 4.2, 5.2} {
+		sess, _, err = l.OnShotCtx(sess, logicapi.ShotContext{
+			RangeNum: 1, Shot: state.Shot{DecValue: v, FullValue: int(v)},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	// Range 1 shoots 5.x again → gift to range 2
 	sess, ev, err := l.OnShotCtx(sess, logicapi.ShotContext{
@@ -278,8 +288,11 @@ func TestTeamSharedTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	gs, _ = unmarshalState(sess)
-	if hasLeaf(gs.Contenders["team-a"].Stages[StageA], 6) {
-		t.Fatal("team-a should have struck 6")
+	if hasLeaf(gs.Contenders["team-a"].Stages[StageB], 6) {
+		t.Fatal("team-a should have struck B/6.0 — a 6.1 prefers the half ring")
+	}
+	if !hasLeaf(gs.Contenders["team-a"].Stages[StageA], 6) {
+		t.Fatal("team-a A/6 stays until the half rings at or below 6 are gone")
 	}
 }
 

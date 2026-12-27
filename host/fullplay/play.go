@@ -209,7 +209,10 @@ func bingoCardValues(game map[string]any) []float64 {
 }
 
 var tannebaumClear = []float64{
-	5, 6, 7, 8.0, 8.5, 9.0, 9.5, 10.0, 8.1, 9.1, 10.1, 10.5, 10.6, 10.7, 10.8, 10.9,
+	3, 4, 5,
+	6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0,
+	6, 7, 8, 9, 10,
+	10.5, 10.6, 10.7, 10.8, 10.9,
 }
 
 func playTannebaumEinzel(t *testing.T, h *Host) {

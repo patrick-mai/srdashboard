@@ -1,5 +1,12 @@
 # Änderungsnotizen
 
+## v0.7
+
+- **Tannebaum** — Stufe A sind die ganzen Ringe 3 bis 10, Stufe B die halben Ringe 6,0 bis 10,0, Stufe C bleibt 10,5 bis 10,9. Der Baum ist das gemalte Bild `tannebaum.png`; eine geräumte Nadel wird matt, ein frischer Treffer bekommt einen Ring.
+- **WPS** — Ein zweiter Durchgang derselben Person ist ein eigener Start in der Rangliste. Die Zeile nennt den Durchgang, sobald jemand mehr als einmal geschossen hat.
+- **Stand-App (Beta)** — `versionName` ist `0.7-beta`. Launcher und Benachrichtigung bleiben **Stand Beta**.
+- **Installation** — `install.sh` installiert Release **v0.7** (Raspberry Pi, Linux, Windows).
+
 ## v0.6
 
 - **SIDS (experimentell)** — Scatt in der Scheibe. `sids.exe` und die Android-App **Stand Beta** lesen den kleinen **SCATT Basic** und zeichnen den Zielweg. Er zählt nicht als Schuss.

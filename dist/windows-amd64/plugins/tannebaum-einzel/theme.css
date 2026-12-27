@@ -311,7 +311,7 @@
   width: auto;
   height: 100%;
   max-width: 100%;
-  aspect-ratio: 240 / 282;
+  aspect-ratio: 3 / 4;
 }
 
 .tb-tree-frame.is-winner {
@@ -338,7 +338,7 @@
 .tb-tree-caption {
   fill: #fffdf8;
   stroke: none;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -390,12 +390,8 @@
   animation: tb-pop 0.55s ease-out;
 }
 
-.tb-bubble.is-cleared {
-  opacity: 0.72;
-}
-
-.tb-bubble.is-cleared text {
-  text-decoration: line-through;
+.tb-bubble.is-cleared .tb-bubble-orb {
+  opacity: 1;
 }
 
 @keyframes tb-pop {

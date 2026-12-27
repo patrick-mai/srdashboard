@@ -11,8 +11,8 @@
     {
       "heading": "Der Baum",
       "items": [
-        "Stufe A: ganze Ringe 5 bis 10.",
-        "Stufe B: halbe Ringe 8.0 bis 10.0.",
+        "Stufe A: ganze Ringe 3 bis 10.",
+        "Stufe B: halbe Ringe 6.0 bis 10.0.",
         "Stufe C: Zehntel 10.5 bis 10.9."
       ]
     },
@@ -21,7 +21,7 @@
       "items": [
         "Ein Schuss fällt zuerst die präziseste noch offene Nadel des eigenen Teams, die er erreichen kann (C vor B vor A) — der geschossene Wert oder jeder kleinere noch offene auf derselben Stufe.",
         "Nur wenn das eigene Team nichts mehr auf oder unter diesem Treffer braucht, fällt dieselbe Nadel beim gegnerischen Baum — ein Geschenk.",
-        "Unter 5 oder ohne offene Nadel: Fehl."
+        "Unter 3 oder ohne offene Nadel: Fehl."
       ]
     },
     {

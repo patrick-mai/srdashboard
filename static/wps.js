@@ -2,7 +2,7 @@
   const app = document.getElementById('wps-app');
   if (!app) return;
 
-  const WPS_UI_VER = 'wps-8';
+  const WPS_UI_VER = 'wps-9';
   let activeRanking = ''; // '' = Gesamt, else maennlich|weiblich|schueler
 
   const css = document.createElement('link');
@@ -159,6 +159,25 @@
     });
   }
 
+  function durchgangLabel(row) {
+    if (!row || !(row.starts > 1)) return '';
+    const n = row.durchgang > 0 ? row.durchgang : 1;
+    return '<span class="wps-run">' + escapeHtml(String(n) + '. Durchgang') + '</span>';
+  }
+
+  function rankingCountLabel(rows) {
+    const list = rows || [];
+    let multi = false;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i] && list[i].starts > 1) {
+        multi = true;
+        break;
+      }
+    }
+    if (multi) return list.length + (list.length === 1 ? ' Start' : ' Starts');
+    return list.length + ' Schützen';
+  }
+
   function rankingTitle() {
     if (activeRanking === 'maennlich') return 'Rangliste Männlich';
     if (activeRanking === 'weiblich') return 'Rangliste Weiblich';
@@ -291,7 +310,7 @@
       syncRowTotals(tr, byKey[tr.getAttribute('data-key') || '']);
     });
     syncTabCounts();
-    setStatus(rankingTitle() + ' · ' + rows.length + ' Schützen');
+    setStatus(rankingTitle() + ' · ' + rankingCountLabel(rows));
   }
 
   function domRowKeys() {
@@ -356,7 +375,8 @@
       html += '<tr data-key="' + escapeHtml(row.key) + '">' +
         '<td class="wps-rank">' + escapeHtml(String(row.rank)) + '</td>' +
         '<td class="wps-name"><strong>' + escapeHtml(row.name) + '</strong>' +
-        '<span class="wps-club">' + escapeHtml(row.club || '') + '</span></td>' +
+        '<span class="wps-club">' + escapeHtml(row.club || '') + '</span>' +
+        durchgangLabel(row) + '</td>' +
         '<td>' + categorySelect(row, editable) + '</td>' +
         '<td>' + shotCells(row.shots) + '</td>' +
         '<td class="wps-num wps-best3">' + escapeHtml(String(row.best3Int || 0)) + '</td>' +
@@ -368,7 +388,7 @@
     html += '</tbody></table>';
     wrap.innerHTML = html;
     tableBuilt = true;
-    setStatus(rankingTitle() + ' · ' + rows.length + ' Schützen');
+    setStatus(rankingTitle() + ' · ' + rankingCountLabel(rows));
     bindEditors(wrap);
   }
 

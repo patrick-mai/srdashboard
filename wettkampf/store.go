@@ -33,8 +33,9 @@ type fileState struct {
 	XMLName         xml.Name     `xml:"wettkampf"`
 	ExpectedPerTeam int          `xml:"expectedPerTeam"`
 	NextTeamSeq     int          `xml:"nextTeamSeq"`
-	Teams           []fileTeam   `xml:"teams>team"`
-	Roster          []fileRoster `xml:"roster>entry"`
+	Teams           []fileTeam    `xml:"teams>team"`
+	Roster          []fileRoster  `xml:"roster>entry"`
+	Attempts        []fileAttempt `xml:"wpsAttempts>attempt"`
 }
 
 type fileTeam struct {
@@ -69,6 +70,25 @@ type fileRoster struct {
 	WpsDiceSum  int     `xml:"wpsDiceSum,omitempty"`
 	WpsBest3Int int     `xml:"wpsBest3Int,omitempty"`
 	WpsTotal    int     `xml:"wpsTotal,omitempty"`
+}
+
+// fileAttempt is one WPS start. The same shooter may appear more than once.
+type fileAttempt struct {
+	Key         string `xml:"key"`
+	PersonKey   string `xml:"personKey"`
+	Name        string `xml:"name"`
+	Club        string `xml:"club"`
+	ResultID    string `xml:"resultId,omitempty"`
+	RangeNum    int    `xml:"rangeNum,omitempty"`
+	Durchgang   int    `xml:"durchgang,omitempty"`
+	HasWertung  bool   `xml:"hasWertung,omitempty"`
+	WpsCategory string `xml:"wpsCategory,omitempty"`
+	WpsDice     string `xml:"wpsDice,omitempty"`
+	WpsShotInts string `xml:"wpsShotInts,omitempty"`
+	WpsShotDecs string `xml:"wpsShotDecs,omitempty"`
+	WpsDiceSum  int    `xml:"wpsDiceSum,omitempty"`
+	WpsBest3Int int    `xml:"wpsBest3Int,omitempty"`
+	WpsTotal    int    `xml:"wpsTotal,omitempty"`
 }
 
 // Snapshot is the JSON view for GET /api/wettkampf and WS.
@@ -215,6 +235,7 @@ func Open(path string) (*Store, error) {
 		}
 	}
 	s.state = st
+	s.seedAttemptsFromRosterLocked()
 	return s, nil
 }
 
@@ -334,6 +355,7 @@ func (s *Store) RestorePrevious() (Snapshot, error) {
 		}
 	}
 	s.state = st
+	s.seedAttemptsFromRosterLocked()
 	if err := s.saveLocked(); err != nil {
 		return s.viewLocked(), err
 	}
@@ -405,6 +427,9 @@ func (s *Store) Observe(snap state.RangeSnapshot) {
 	if !e.Excluded && e.TeamID == "" && hint != "" {
 		e.TeamID = s.ensureTeamLocked(hint)
 	}
+
+	// WPS starts stay separate even when the Mannschaft row is already locked.
+	s.observeWpsAttemptLocked(snap, name, club)
 
 	if e.Locked {
 		s.scheduleSaveLocked()
@@ -660,7 +685,7 @@ func (s *Store) viewLocked() Snapshot {
 		ExpectedPerTeam:   exp,
 		Teams:             teams,
 		Roster:            roster,
-		WpsRanking:        buildWpsRanking(s.state.Roster),
+		WpsRanking:        buildWpsRanking(s.rankingAttemptsLocked()),
 		PreviousAvailable: previousFileHasData(s.path),
 	}
 }
@@ -794,6 +819,7 @@ func (s *Store) Apply(p Patch) Snapshot {
 		_ = s.saveLocked()
 		_ = archiveLiveToPrev(s.path)
 		s.state.Roster = nil
+		s.state.Attempts = nil
 	}
 	if action == "addteam" {
 		name := strings.TrimSpace(p.Name)
@@ -815,35 +841,52 @@ func (s *Store) Apply(p Patch) Snapshot {
 	if p.Teams != nil {
 		s.replaceTeamsLocked(p.Teams)
 	}
+	s.seedAttemptsFromRosterLocked()
 	for _, rp := range p.Roster {
 		idx := s.rosterIndex(rp.Key)
-		if idx < 0 {
+		ai := s.attemptIndex(rp.Key)
+		if idx < 0 && ai < 0 {
 			continue
 		}
-		e := &s.state.Roster[idx]
-		if rp.Excluded != nil {
-			e.Excluded = *rp.Excluded
-		}
-		if rp.TeamID != nil {
-			if e.Excluded {
-				if *rp.TeamID != "" {
+		if idx >= 0 {
+			e := &s.state.Roster[idx]
+			if rp.Excluded != nil {
+				e.Excluded = *rp.Excluded
+			}
+			if rp.TeamID != nil {
+				if e.Excluded {
+					if *rp.TeamID != "" {
+						e.TeamID = *rp.TeamID
+					}
+				} else {
 					e.TeamID = *rp.TeamID
 				}
-			} else {
-				e.TeamID = *rp.TeamID
+			}
+			if rp.Locked != nil {
+				e.Locked = *rp.Locked
+			}
+			if rp.WpsCategory != nil {
+				e.WpsCategory = normalizeWpsCategory(*rp.WpsCategory)
+			}
+			if rp.WpsDice != nil {
+				e.WpsDice = encodeIntCSV(normalizeDice(rp.WpsDice))
+				e.refreshWpsTotals()
+			} else if rp.WpsCategory != nil {
+				e.refreshWpsTotals()
+			}
+			if ai < 0 {
+				ai = s.attemptIndex(e.Key)
 			}
 		}
-		if rp.Locked != nil {
-			e.Locked = *rp.Locked
-		}
-		if rp.WpsCategory != nil {
-			e.WpsCategory = normalizeWpsCategory(*rp.WpsCategory)
-		}
-		if rp.WpsDice != nil {
-			e.WpsDice = encodeIntCSV(normalizeDice(rp.WpsDice))
-			e.refreshWpsTotals()
-		} else if rp.WpsCategory != nil {
-			e.refreshWpsTotals()
+		if ai >= 0 && (rp.WpsCategory != nil || rp.WpsDice != nil) {
+			a := &s.state.Attempts[ai]
+			if rp.WpsCategory != nil {
+				a.WpsCategory = normalizeWpsCategory(*rp.WpsCategory)
+			}
+			if rp.WpsDice != nil {
+				a.WpsDice = encodeIntCSV(normalizeDice(rp.WpsDice))
+			}
+			a.refreshWpsTotals()
 		}
 	}
 	if p.AssignByClub || action == "assignbyclub" {

@@ -28,14 +28,20 @@ type StageSpec struct {
 func stageSpecs() []StageSpec {
 	return []StageSpec{
 		{
-			ID: StageA, Label: "Stufe A: 5-10",
-			Min: 5, Max: 10, Step: 1,
-			Leaves: map[string]int{"5.0": 1, "6.0": 1, "7.0": 1, "8.0": 1, "9.0": 1, "10.0": 1},
+			ID: StageA, Label: "Stufe A: 3-10",
+			Min: 3, Max: 10, Step: 1,
+			Leaves: map[string]int{
+				"3.0": 1, "4.0": 1, "5.0": 1, "6.0": 1,
+				"7.0": 1, "8.0": 1, "9.0": 1, "10.0": 1,
+			},
 		},
 		{
-			ID: StageB, Label: "Stufe B: 8-10 (1/2)",
-			Min: 8, Max: 10, Step: 0.5,
-			Leaves: map[string]int{"8.0": 1, "8.5": 1, "9.0": 1, "9.5": 1, "10.0": 1},
+			ID: StageB, Label: "Stufe B: 6-10 (1/2)",
+			Min: 6, Max: 10, Step: 0.5,
+			Leaves: map[string]int{
+				"6.0": 1, "6.5": 1, "7.0": 1, "7.5": 1,
+				"8.0": 1, "8.5": 1, "9.0": 1, "9.5": 1, "10.0": 1,
+			},
 		},
 		{
 			ID: StageC, Label: "Stufe C: 10.5-10.9",
@@ -83,7 +89,7 @@ func mapShotToStage(raw float64, stageID string) (float64, bool) {
 	switch stageID {
 	case StageA:
 		v := floorInt(raw)
-		if v < 5 || v > 10 {
+		if v < 3 || v > 10 {
 			return 0, false
 		}
 		return v, true
@@ -92,7 +98,7 @@ func mapShotToStage(raw float64, stageID string) (float64, bool) {
 		if v > 10 {
 			v = 10
 		}
-		if v < 8 {
+		if v < 6 {
 			return 0, false
 		}
 		return v, true

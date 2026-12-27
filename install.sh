@@ -2,23 +2,23 @@
 # SRDashboard installer.
 #
 # Linux / Raspberry Pi (64-bit), from the machine that should run the display:
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash
 #
 # HDMI kiosk on the desktop image:
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --kiosk
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash -s -- --kiosk
 #
 # Shootmaster, this machine is the one poller (package must contain meyton-poll):
-#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --meyton --meyton-password 'secret'
+#   curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash -s -- --meyton --meyton-password 'secret'
 #
 # Windows, elevated PowerShell (same file):
-#   irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
+#   irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | iex
 #
 # Bash exits before the PowerShell half. The echo line below is the split.
 echo `# <#` >/dev/null
 set -euo pipefail
 
 REPO=patrick-mai/srdashboard
-RAW_URL=https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh
+RAW_URL=https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh
 prefix=${SRD_PREFIX:-}
 from=${SRD_FROM:-}
 kiosk_user=${SRD_KIOSK_USER:-}
@@ -147,9 +147,9 @@ check_password() {
 }
 
 # pkg_ref is the published release unless SRD_REF names another tag or branch.
-# Tags (v0.6) download refs/tags; anything else downloads refs/heads.
+# Tags (v0.7) download refs/tags; anything else downloads refs/heads.
 pkg_ref() {
-  printf '%s' "${SRD_REF:-v0.6}"
+  printf '%s' "${SRD_REF:-v0.7}"
 }
 
 pkg_archive_kind() {
@@ -600,7 +600,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Repo = 'patrick-mai/srdashboard'
-$RawUrl = 'https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh'
+$RawUrl = 'https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh'
 
 function Say([string]$Message) {
   Write-Host $Message
@@ -717,7 +717,7 @@ if ($From) {
   if (-not (Test-Path -LiteralPath (Join-Path $Src 'plugins'))) { Fail "$From enthält kein plugins/" }
   Say "Lokales Paket $Src"
 } else {
-  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.6' }
+  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.7' }
   $Tag = $Ref
   $Kind = if ($Ref -match '^v[0-9]') { 'tags' } else { 'heads' }
   $DownloadUrl = "https://github.com/$Repo/archive/refs/$Kind/$Ref.zip"
@@ -783,7 +783,7 @@ if (-not $NoService) {
 }
 
 if ($WantMeyton) {
-  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.6' }
+  $Ref = if ($env:SRD_REF) { $env:SRD_REF } else { 'v0.7' }
   $poller = Join-Path $Prefix 'meyton-poll.exe'
   if (-not (Test-Path -LiteralPath $poller)) {
     Say "Hole meyton-poll aus $Ref…"

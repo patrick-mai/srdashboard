@@ -2,7 +2,7 @@
 
 Live Masterdisplay for **DISAG OpticScore** and **Meyton Shootmaster**. It shows every stand on a large screen (or one stand on a tablet), plots shots on the target, and can switch from the classic range view into game plugins. OpticScore sends JSON Live straight to the dashboard. A Meyton range runs `meyton-poll` once; that process reads SSMDB2 and sends the same UDP. An experimental **Zielweg** can be sent by **SIDS** (Scatt in der Scheibe).
 
-**Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.6](CHANGELOG.md).
+**Stack:** Go HTTP/WebSocket server + vanilla JS frontend. **License:** [AGPL-3.0](LICENSE). **Release:** [v0.7](CHANGELOG.md).
 
 Comments at the [meisterschuetzen.org](https://meisterschuetzen.org) forum or here.
 
@@ -91,7 +91,7 @@ Vorsprung 30: the fox reaches the Bau and escapes. Vorsprung 0: the fox is caugh
 
 ### Tannebaum Einzel
 
-Each stand has its own kegel tree in three stages: whole rings 5–10, half rings 8.0–10.0, then tenths 10.5–10.9. A shot always tries the most precise still-open needle on **your** tree that it can still reach (C before B before A) — the shot value, or any lower remaining needle on that stage. Only leftover value your tree no longer needs falls as a **Geschenk** on another stand. Below 5, or with nothing left to hit, is a miss.
+Each stand has its own tree in three stages: whole rings 3–10, half rings 6.0–10.0, then tenths 10.5–10.9. A shot always tries the most precise still-open needle on **your** tree that it can still reach (C before B before A) — the shot value, or any lower remaining needle on that stage. Only leftover value your tree no longer needs falls as a **Geschenk** on another stand. Below 3, or with nothing left to hit, is a miss.
 
 First empty tree wins.
 
@@ -217,10 +217,10 @@ If the dashboard was restarted mid-match, **Einstellungen → Wiederherstellung*
 
 You need a Windows PC on the same network as OpticScore (range PC or a dedicated display PC).
 
-In an elevated PowerShell, one command installs release **v0.6** to `C:\SRDashboard`, allows TCP **8080** and UDP **5000**, and starts the display at boot.
+In an elevated PowerShell, one command installs release **v0.7** to `C:\SRDashboard`, allows TCP **8080** and UDP **5000**, and starts the display at boot.
 
 ```powershell
-irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | iex
 ```
 
 Shootmaster, when this PC should be the one poller. `meyton-poll.exe` is in the same release:
@@ -228,7 +228,7 @@ Shootmaster, when this PC should be the one poller. `meyton-poll.exe` is in the 
 ```powershell
 $env:SRD_MEYTON = '1'
 $env:MEYTON_PASSWORD = 'from the Shootmaster setup'
-irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | iex
+irm https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | iex
 ```
 
 Running the command again replaces the program and `plugins\` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log\` and `plugins\*\config.xml` in place. The steps below are the same install by hand.
@@ -297,21 +297,21 @@ A normal x86-64 Linux PC uses the same steps with [`dist/linux-amd64/`](dist/lin
 On the Pi or the Linux PC:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash
 ```
 
-The script reads `uname -m` and installs `dist/linux-arm64` or `dist/linux-amd64` from release **v0.6**, then does the steps below: `/opt/srdashboard`, the `srdashboard` user, and the systemd service. `armv7l` stops, because that is the 32-bit image.
+The script reads `uname -m` and installs `dist/linux-arm64` or `dist/linux-amd64` from release **v0.7**, then does the steps below: `/opt/srdashboard`, the `srdashboard` user, and the systemd service. `armv7l` stops, because that is the 32-bit image.
 
 HDMI kiosk, when the desktop image is the Master Display:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --kiosk
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash -s -- --kiosk
 ```
 
 Shootmaster, when this machine should be the one poller. `meyton-poll` is in the same release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.6/install.sh | sudo bash -s -- --meyton --meyton-host 192.168.10.200 --meyton-password 'from the Shootmaster setup'
+curl -fsSL https://raw.githubusercontent.com/patrick-mai/srdashboard/v0.7/install.sh | sudo bash -s -- --meyton --meyton-host 192.168.10.200 --meyton-password 'from the Shootmaster setup'
 ```
 
 Running it again replaces the binary and `plugins/` and leaves `config.xml`, `runtime.xml`, `wettkampf.xml`, `log/` and `plugins/*/config.xml` in place. The manual steps below are what the script does.
@@ -538,6 +538,14 @@ The tablet package is [`dist/windows-amd64/stand.apk`](dist/windows-amd64/stand.
 | `/config`                           | Site + plugin settings (**admin port only**)                                    |
 | `GET /api/mode`                     | `{ "role": "admin" }` or `{ "role": "public" }`                                 |
 
+
+---
+
+
+
+## Documentation
+
+Architecture, runtime, plugins, integrations and the ADRs for a later redesign: **[docs/README.md](docs/README.md)**. Decision records: **[docs/adr/README.md](docs/adr/README.md)**.
 
 ---
 

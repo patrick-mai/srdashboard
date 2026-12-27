@@ -4,6 +4,7 @@ window.SRPluginViews = window.SRPluginViews || {};
 (function () {
   let audioCtx = null;
   let lastEventSig = '';
+  let treeImageUrl = '';
 
   const PHASE_LABEL = {
     warmup: 'Einschießen',
@@ -12,30 +13,30 @@ window.SRPluginViews = window.SRPluginViews || {};
     finished: 'Beendet'
   };
 
-  const STAGE_COLORS = {
-    A: { fill: '#2f6b3a', stroke: '#1e4228', text: '#f7f3ea' },
-    B: { fill: '#b33a2b', stroke: '#7a241c', text: '#fff8f0' },
-    C: { fill: '#d4a017', stroke: '#8a6a0a', text: '#1e2f24' }
-  };
-
-  // Ornament seats on the Tannebaum (drawing coords; SVG viewBox has padding).
+  // Ornament seats on the studio tree, in image pixels (864×1152).
   const BUBBLE_SEATS = [
-    { stage: 'C', value: 10.9, x: 110, y: 42, r: 16 },
-    { stage: 'C', value: 10.8, x: 86, y: 68, r: 14 },
-    { stage: 'C', value: 10.7, x: 134, y: 68, r: 14 },
-    { stage: 'C', value: 10.6, x: 68, y: 94, r: 13 },
-    { stage: 'C', value: 10.5, x: 152, y: 94, r: 13 },
-    { stage: 'B', value: 10.0, x: 110, y: 96, r: 14 },
-    { stage: 'B', value: 9.5, x: 78, y: 122, r: 13 },
-    { stage: 'B', value: 9.0, x: 142, y: 122, r: 13 },
-    { stage: 'B', value: 8.5, x: 58, y: 148, r: 13 },
-    { stage: 'B', value: 8.0, x: 162, y: 148, r: 13 },
-    { stage: 'A', value: 10.0, x: 110, y: 148, r: 13 },
-    { stage: 'A', value: 9.0, x: 84, y: 174, r: 13 },
-    { stage: 'A', value: 8.0, x: 136, y: 174, r: 13 },
-    { stage: 'A', value: 7.0, x: 62, y: 200, r: 13 },
-    { stage: 'A', value: 6.0, x: 110, y: 200, r: 13 },
-    { stage: 'A', value: 5.0, x: 158, y: 200, r: 13 }
+    { stage: 'C', value: 10.9, x: 431.5, y: 241, r: 36.5 },
+    { stage: 'C', value: 10.8, x: 362.25, y: 322.25, r: 36 },
+    { stage: 'C', value: 10.7, x: 500.75, y: 322.25, r: 36 },
+    { stage: 'C', value: 10.6, x: 306.25, y: 425, r: 34 },
+    { stage: 'B', value: 10.0, x: 431.5, y: 425, r: 36.5 },
+    { stage: 'C', value: 10.5, x: 556.75, y: 425, r: 34 },
+    { stage: 'B', value: 9.5, x: 358, y: 520.25, r: 36 },
+    { stage: 'B', value: 9.0, x: 505, y: 520.25, r: 36 },
+    { stage: 'B', value: 8.5, x: 261.5, y: 599.25, r: 34 },
+    { stage: 'B', value: 8.0, x: 601.5, y: 599.25, r: 34 },
+    { stage: 'B', value: 7.5, x: 358.5, y: 649.25, r: 36.5 },
+    { stage: 'B', value: 7.0, x: 504.5, y: 649.25, r: 36.5 },
+    { stage: 'B', value: 6.5, x: 267, y: 731, r: 35 },
+    { stage: 'A', value: 10.0, x: 431.5, y: 731.5, r: 33.5 },
+    { stage: 'B', value: 6.0, x: 596, y: 731, r: 35 },
+    { stage: 'A', value: 9.0, x: 345.75, y: 833.75, r: 38.5 },
+    { stage: 'A', value: 8.0, x: 517.25, y: 833.75, r: 38.5 },
+    { stage: 'A', value: 7.0, x: 164, y: 886.5, r: 28 },
+    { stage: 'A', value: 6.0, x: 262.5, y: 910, r: 35.5 },
+    { stage: 'A', value: 5.0, x: 431.5, y: 922, r: 32 },
+    { stage: 'A', value: 4.0, x: 600.5, y: 910, r: 35.5 },
+    { stage: 'A', value: 3.0, x: 699, y: 886.5, r: 28.5 }
   ];
 
   function esc(s) {
@@ -265,12 +266,6 @@ window.SRPluginViews = window.SRPluginViews || {};
     return { value: value, label: fmt1(value), remaining: 0, cleared: true };
   }
 
-  function labelFor(value) {
-    const v = Number(value);
-    if (Math.abs(v - Math.round(v)) < 1e-6) return String(Math.round(v));
-    return fmt1(v);
-  }
-
   function treeSvgMarkup(contender, opts) {
     opts = opts || {};
     const mini = !!opts.mini;
@@ -280,51 +275,34 @@ window.SRPluginViews = window.SRPluginViews || {};
     const bubbles = BUBBLE_SEATS.map(function (seat) {
       const lf = leafState(contender, seat.stage, seat.value);
       const cleared = !!(lf && lf.cleared);
-      const col = STAGE_COLORS[seat.stage] || STAGE_COLORS.A;
       const hit = highlight && highlight.stageId === seat.stage &&
         Math.abs(Number(highlight.value) - Number(seat.value)) < 1e-6;
       const cls = ['tb-bubble']
         .concat(cleared ? ['is-cleared'] : ['is-open'])
         .concat(hit ? ['is-hit'] : [])
         .join(' ');
-      const fill = cleared ? 'rgba(40,55,45,0.28)' : col.fill;
-      const stroke = cleared ? 'rgba(40,55,45,0.35)' : col.stroke;
-      const text = cleared ? 'rgba(247,243,234,0.45)' : col.text;
-      const lbl = labelFor(seat.value);
-      const fontSize = lbl.length > 3 ? Math.max(7, seat.r * 0.7) : Math.max(8, seat.r * 0.85);
+      // Numbers are painted on the tree. A cleared needle is frosted; a fresh hit gets a ring.
+      const fill = cleared ? 'rgba(244,246,242,0.82)' : 'none';
+      const stroke = hit ? '#f0d060' : (cleared ? 'rgba(30,47,36,0.28)' : 'none');
+      const sw = hit ? 6 : (cleared ? 3 : 0);
       return '<g class="' + cls + '" transform="translate(' + seat.x + ' ' + seat.y + ')">' +
-        '<circle class="tb-bubble-orb" r="' + seat.r + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/>' +
-        '<circle class="tb-bubble-shine" cx="' + (-seat.r * 0.28) + '" cy="' + (-seat.r * 0.32) +
-        '" r="' + (seat.r * 0.28) + '" fill="rgba(255,255,255,0.35)"/>' +
-        '<text class="tb-label" text-anchor="middle" dominant-baseline="central" fill="' + text +
-        '" font-size="' + fontSize + '" font-weight="700">' +
-        esc(lbl) + '</text></g>';
+        '<circle class="tb-bubble-orb" r="' + seat.r + '" fill="' + fill + '" stroke="' + stroke +
+        '" stroke-width="' + sw + '"/></g>';
     }).join('');
 
     const plateLabel = esc((contender && contender.label) || '') +
       (finished ? ' · geräumt!' : '');
-    // Nameplate sits on the trunk/shadow so the viewBox is only the tree.
     const caption =
       '<g class="tb-tree-nameplate">' +
-      '<rect x="34" y="252" width="152" height="22" rx="11" fill="rgba(18,28,20,0.78)"/>' +
-      '<circle cx="48" cy="263" r="4" fill="' + esc(accent) +
-      '" stroke="#fffdf8" stroke-width="1.2"/>' +
-      '<text class="tb-label tb-tree-caption" x="122" y="267" text-anchor="middle" dominant-baseline="middle">' +
+      '<rect x="232" y="1024" width="400" height="64" rx="32" fill="rgba(18,28,20,0.78)"/>' +
+      '<circle cx="270" cy="1056" r="12" fill="' + esc(accent) +
+      '" stroke="#fffdf8" stroke-width="3"/>' +
+      '<text class="tb-label tb-tree-caption" x="448" y="1057" text-anchor="middle" dominant-baseline="middle">' +
       plateLabel + '</text></g>';
 
     return '<svg class="tb-tree-svg' + (mini ? ' is-mini' : '') + (finished ? ' is-finished' : '') +
-      '" viewBox="-10 -6 240 282" preserveAspectRatio="xMidYMid meet" aria-label="Tannebaum">' +
-      '<defs>' +
-      '<linearGradient id="tb-needles-' + esc(contender && contender.id || 'x') + '" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#3f8f4a"/><stop offset="55%" stop-color="#246334"/><stop offset="100%" stop-color="#1a4726"/>' +
-      '</linearGradient></defs>' +
-      '<ellipse cx="110" cy="268" rx="54" ry="10" fill="rgba(20,30,22,0.25)"/>' +
-      '<rect x="100" y="232" width="20" height="36" rx="3" fill="#6b3e26"/>' +
-      '<path fill="url(#tb-needles-' + esc(contender && contender.id || 'x') + ')" d="' +
-      'M110 18 L158 78 L138 78 L178 138 L150 138 L198 210 L22 210 L70 138 L42 138 L82 78 L62 78 Z"/>' +
-      '<path fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="2" d="' +
-      'M110 28 L148 78 M110 28 L72 78 M95 88 L168 138 M125 88 L52 138"/>' +
-      '<polygon points="110,10 118,28 102,28" fill="#f0d060" stroke="#c9a227" stroke-width="1"/>' +
+      '" viewBox="0 0 864 1152" preserveAspectRatio="xMidYMid meet" aria-label="Tannebaum">' +
+      '<image href="' + esc(treeImageUrl) + '" x="0" y="0" width="864" height="1152" preserveAspectRatio="xMidYMid meet" aria-hidden="true"/>' +
       bubbles +
       caption +
       '</svg>';
@@ -488,6 +466,7 @@ window.SRPluginViews = window.SRPluginViews || {};
 
       playEvents(vm.events || [], focusRange || null);
       await ensureTargetRegistry(pluginId, assetsBase);
+      treeImageUrl = (assetsBase || ('/plugins/' + pluginId + '/assets')).replace(/\/?$/, '/') + 'tannebaum.png';
       const core = window.SRCore;
       if (core && core.setTargetAssetBase && assetsBase) core.setTargetAssetBase(assetsBase);
 
@@ -535,7 +514,7 @@ window.SRPluginViews = window.SRPluginViews || {};
         container.querySelector('[data-standings]').innerHTML =
           '<div class="tb-panel tb-panel-solid"><h3>Stand</h3>' + standingsHtml(tree, null) + '</div>';
         container.querySelector('[data-footer]').innerHTML =
-          '<span class="tb-meta">Grün = A · Rot = B · Gold = C · durchgestrichen = geräumt</span>';
+          '<span class="tb-meta">Grün = A · Rot = B · Gold = C · matt = geräumt</span>';
         if (container.id === 'shared-master-host') {
           container._sharedReady = true;
         }

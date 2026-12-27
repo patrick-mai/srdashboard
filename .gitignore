@@ -11,6 +11,9 @@
 # Docs: ship markdown only; scratch under docs/ stays local
 /docs/*
 !/docs/*.md
+!/docs/adr/
+/docs/adr/*
+!/docs/adr/*.md
 
 # Local Scatt Expert/Basic install / extracted firmware (large binaries)
 /sids/testdata/expert/installed/

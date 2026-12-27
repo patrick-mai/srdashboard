@@ -367,10 +367,11 @@ func runTannebaum(base, addr string, rng *rand.Rand, team bool) (shots int, phas
 	time.Sleep(250 * time.Millisecond)
 
 	// Scripted leaf-clear sequence mixed with capability noise so trees finish.
-	// Stage A ints 5-10, B halves 8-10, C tenths 10.5-10.9
+	// Stage A ints 3-10, B halves 6-10, C tenths 10.5-10.9.
 	targets := []float64{
-		5, 6, 7, 8, 9, 10,
-		8.0, 8.5, 9.0, 9.5, 10.0,
+		3, 4, 5,
+		6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0,
+		6, 7, 8, 9, 10,
 		10.5, 10.6, 10.7, 10.8, 10.9,
 	}
 	deadline := time.Now().Add(75 * time.Second)
